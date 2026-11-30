@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Fragment, useEffect, useMemo, useState } from 'react';
@@ -12,6 +13,11 @@ import {
   fetchWeeklyChartData,
   sheetSources,
 } from '@/lib/chartData';
+
+import {
+  fetchSongsOfTheSummer,
+  type SongsOfTheSummerSeason,
+} from '@/lib/songsOfTheSummer';
 
 import { fetchWeeklyArtistData } from '@/lib/weeklyArtistData';
 
@@ -44,6 +50,7 @@ const GOAT_CHART_TITLES = [
   'Greatest of All-Time Filipino Songs',
   'Greatest of All-Time No. 2 Songs',
   'Greatest of All-Time Female Songs',
+  'Greatest of All-Time Songs of the Summer',
 ];
 
 function parseArtists(csv: string): string[] {
@@ -171,6 +178,175 @@ function HistoryDropdown({
   );
 }
 
+/* =========================================================
+   SONGS OF THE SUMMER CAROUSEL
+========================================================= */
+
+function SongsOfTheSummerCarousel({
+  seasons,
+}: {
+  seasons: SongsOfTheSummerSeason[];
+}) {
+  const [activeStartIndex, setActiveStartIndex] = useState(0);
+
+  const summerSongs = useMemo(
+    () =>
+      seasons
+        .filter((season) => {
+          const year = Number(season.year);
+
+          return (
+            year >= 2010 &&
+            year <= 2026 &&
+            season.entries.length > 0
+          );
+        })
+        .sort((a, b) => Number(b.year) - Number(a.year)),
+    [seasons],
+  );
+
+  const maxStartIndex = Math.max(0, summerSongs.length - 5);
+
+  const visibleSongs = summerSongs.slice(
+    activeStartIndex,
+    activeStartIndex + 5,
+  );
+
+  const showNextYears = () => {
+    setActiveStartIndex((current) =>
+      Math.min(current + 1, maxStartIndex),
+    );
+  };
+
+  const showPreviousYears = () => {
+    setActiveStartIndex((current) =>
+      Math.max(current - 1, 0),
+    );
+  };
+
+  if (summerSongs.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="w-full bg-[#0050FF] px-4 py-5 sm:px-6 sm:py-7">
+      <div className="flex items-center justify-between gap-3">
+        <h2
+          className="text-white"
+          style={{
+            fontFamily: "'Crystal Ultra Condensed Bold', sans-serif",
+            fontSize: 'clamp(1.7rem, 3.5vw, 3rem)',
+            fontWeight: 700,
+            letterSpacing: '0.045em',
+            lineHeight: 1,
+          }}
+        >
+          SONGS OF THE SUMMER
+        </h2>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {activeStartIndex > 0 && (
+            <button
+              type="button"
+              onClick={showPreviousYears}
+              aria-label="Show more recent Songs of the Summer winners"
+              className="flex h-9 w-9 items-center justify-center text-white transition-transform hover:-translate-x-1 sm:h-11 sm:w-11"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-6 w-6 sm:h-8 sm:w-8"
+                aria-hidden="true"
+              >
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+            </button>
+          )}
+
+          {activeStartIndex < maxStartIndex && (
+            <button
+              type="button"
+              onClick={showNextYears}
+              aria-label="Show next Songs of the Summer years"
+              className="flex h-9 w-9 items-center justify-center text-white transition-transform hover:translate-x-1 sm:h-11 sm:w-11"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-6 w-6 sm:h-8 sm:w-8"
+                aria-hidden="true"
+              >
+                <path d="m9 18 6-6-6-6" />
+              </svg>
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-5 gap-2 sm:mt-7 sm:gap-4">
+        {visibleSongs.map((season) => {
+          const winner = season.entries[0];
+
+          return (
+            <article key={season.year} className="min-w-0">
+              <p
+                className="mb-2 text-white"
+                style={{
+                  fontFamily:
+                    "'Crystal Ultra Condensed Bold', sans-serif",
+                  fontSize: 'clamp(1.25rem, 2.5vw, 2.25rem)',
+                  fontWeight: 700,
+                  letterSpacing: '0.045em',
+                  lineHeight: 1,
+                }}
+              >
+                {season.year}
+              </p>
+
+              <a
+                href={`/songs-of-the-summer?year=${season.year}`}
+                aria-label={`View the ${season.year} Songs of the Summer chart`}
+                className="group block aspect-square w-full overflow-hidden bg-white/10"
+              >
+                {winner.artwork ? (
+                  <img
+                    src={winner.artwork}
+                    alt={`${winner.title} by ${winner.artist} artwork`}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <span className="text-center font-brown-regular text-[0.5rem] text-white/50 sm:text-xs">
+                      NO ARTWORK
+                    </span>
+                  </div>
+                )}
+              </a>
+
+              <p className="mt-2 break-words font-brown-bold text-[0.65rem] leading-tight text-white sm:mt-3 sm:text-base">
+                {winner.title}
+              </p>
+
+              <p className="mt-1 break-words font-brown-regular text-[0.55rem] leading-tight text-white/75 sm:text-sm">
+                {winner.artist}
+              </p>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function HomePage() {
   const [charts, setCharts] = useState<ChartData[]>([]);
   const [artists, setArtists] = useState<string[]>([]);
@@ -278,6 +454,40 @@ export default function HomePage() {
         .reverse(),
     [numberOneArchive],
   );
+
+  /* =========================================================
+     SONGS OF THE SUMMER
+  ========================================================= */
+
+  const [summerSeasons, setSummerSeasons] = useState<
+    SongsOfTheSummerSeason[]
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSummerSeasons() {
+      try {
+        const seasons = await fetchSongsOfTheSummer();
+
+        if (!cancelled) {
+          setSummerSeasons(seasons);
+        }
+      } catch (error) {
+        console.error('Failed to load Songs of the Summer:', error);
+
+        if (!cancelled) {
+          setSummerSeasons([]);
+        }
+      }
+    }
+
+    void loadSummerSeasons();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /* =========================================================
      RECURRENT CHART
@@ -516,14 +726,14 @@ export default function HomePage() {
   ========================================================= */
 
   const goatCharts = useMemo(
-  () =>
-    GOAT_CHART_TITLES
-      .map((title) =>
-        charts.find((chart) => chart.title === title),
-      )
-      .filter((chart): chart is ChartData => Boolean(chart)),
-  [charts],
-);
+    () =>
+      GOAT_CHART_TITLES
+        .map((title) =>
+          charts.find((chart) => chart.title === title),
+        )
+        .filter((chart): chart is ChartData => Boolean(chart)),
+    [charts],
+  );
 
   /* =========================================================
      ROTATE GOAT CHARTS EVERY 5 SECONDS
@@ -557,28 +767,31 @@ export default function HomePage() {
   ========================================================= */
 
   const activeGoatHeaderTitle =
-  activeGoatChart?.title ===
-  'Greatest of All-Time Artists'
-    ? 'ARTISTS'
-    : activeGoatChart?.title ===
-        'Greatest of All-Time'
-      ? 'HOT 100 SONGS'
+    activeGoatChart?.title ===
+    'Greatest of All-Time Artists'
+      ? 'ARTISTS'
       : activeGoatChart?.title ===
-          'Greatest of All-Time Hot 100 Artists'
-        ? 'HOT 100 ARTISTS'
+        'Greatest of All-Time'
+        ? 'HOT 100 SONGS'
         : activeGoatChart?.title ===
-            'Greatest of All-Time Top Records'
-          ? 'TOP RECORDS'
+          'Greatest of All-Time Hot 100 Artists'
+          ? 'HOT 100 ARTISTS'
           : activeGoatChart?.title ===
-              'Greatest of All-Time Top Records Artists'
-            ? 'TOP RECORDS ARTISTS'
+            'Greatest of All-Time Top Records'
+            ? 'TOP RECORDS'
             : activeGoatChart?.title ===
-                'Greatest of All-Time Filipino Songs'
-              ? 'FILIPINO SONGS'
+              'Greatest of All-Time Top Records Artists'
+              ? 'TOP RECORDS ARTISTS'
               : activeGoatChart?.title ===
+                'Greatest of All-Time Filipino Songs'
+                ? 'FILIPINO SONGS'
+                : activeGoatChart?.title ===
                   'Greatest of All-Time No. 2 Songs'
-                ? 'NO. 2 SONGS'
-                : 'FEMALE SONGS';
+                  ? 'NO. 2 SONGS'
+                  : activeGoatChart?.title ===
+                    'Greatest of All-Time Songs of the Summer'
+                    ? 'SONGS OF THE SUMMER'
+                    : 'FEMALE SONGS';
 
   /* =========================================================
      LOAD ARTISTS FOR SEARCH
@@ -723,35 +936,36 @@ export default function HomePage() {
                             >
                               <div className="relative w-full max-w-[150px]">
                                 <a
-  href="/artists"
-  aria-label={`View ${entry.artist}'s artist chart`}
-  className="group block aspect-square w-full overflow-hidden bg-white/10"
->
-  <img
-    src={artistImage}
-    alt={`${entry.artist} artist`}
-    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-    onError={(event) => {
-      const image = event.currentTarget;
+                                  href="/artists"
+                                  aria-label={`View ${entry.artist}'s artist chart`}
+                                  className="group block aspect-square w-full overflow-hidden bg-white/10"
+                                >
+                                  <img
+                                    src={artistImage}
+                                    alt={`${entry.artist} artist`}
+                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                    onError={(event) => {
+                                      const image = event.currentTarget;
 
-      if (image.src !== fallbackImage) {
-        image.src = fallbackImage;
-      }
-    }}
-  />
-</a>
+                                      if (image.src !== fallbackImage) {
+                                        image.src = fallbackImage;
+                                      }
+                                    }}
+                                  />
+                                </a>
 
-                         <div className="absolute left-1/2 top-full z-10 flex h-9 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-[#0050FF]">
-  <p
-    className="text-xl leading-none text-white"
-    style={{
-      fontFamily: "'Crystal Expanded Extra Black', sans-serif",
-      fontWeight: 900,
-    }}
-  >
-    {entry.rank}
-  </p>
-</div>
+                                <div className="absolute left-1/2 top-full z-10 flex h-9 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center bg-[#0050FF]">
+                                  <p
+                                    className="text-xl leading-none text-white"
+                                    style={{
+                                      fontFamily:
+                                        "'Crystal Expanded Extra Black', sans-serif",
+                                      fontWeight: 900,
+                                    }}
+                                  >
+                                    {entry.rank}
+                                  </p>
+                                </div>
                               </div>
 
                               <a
@@ -939,6 +1153,12 @@ export default function HomePage() {
                         entries={recurrentChartData.entries}
                       />
                     )}
+
+                  {/* SONGS OF THE SUMMER */}
+
+                  {summerSeasons.length > 0 && (
+                    <SongsOfTheSummerCarousel seasons={summerSeasons} />
+                  )}
 
                   {/* EVERY NO. 1 ARCHIVE */}
 

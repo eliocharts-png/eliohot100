@@ -1,3 +1,4 @@
+
 import Papa from 'papaparse';
 
 import type {
@@ -34,6 +35,12 @@ export const sheetSources: ChartSource[] = [
       'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo4WYmWMqXuJnp9n_CguacvkVIVBXvjs69acvAHAEWtqSfOqyf2N5w5vRiohp6y9I5WJpM5XzWrUlF/pub?gid=861998262&single=true&output=csv',
   },
   {
+    title: 'Greatest of All-Time Songs of the Summer',
+    href: '/goat/songs-of-the-summer',
+    csvUrl:
+      'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo4WYmWMqXuJnp9n_CguacvkVIVBXvjs69acvAHAEWtqSfOqyf2N5w5vRiohp6y9I5WJpM5XzWrUlF/pub?gid=628174371&single=true&output=csv',
+  },
+  {
     title: 'Greatest of All-Time Filipino Songs',
     href: '/goat/filipino',
     csvUrl:
@@ -51,7 +58,7 @@ export const sheetSources: ChartSource[] = [
     csvUrl:
       'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo4WYmWMqXuJnp9n_CguacvkVIVBXvjs69acvAHAEWtqSfOqyf2N5w5vRiohp6y9I5WJpM5XzWrUlF/pub?gid=52589889&single=true&output=csv',
   },
-    {
+  {
     title: 'Greatest of All-Time Artists',
     href: '/goat/all-time-artists',
     csvUrl:
@@ -376,6 +383,7 @@ function parseGoatCsv(
         a.rank - b.rank
     );
 }
+
 function parseFlatGoatCsv(
   csvText: string
 ): ChartEntry[] {
@@ -660,7 +668,7 @@ export async function fetchChartData(
       return [];
     }
 
-        if (
+    if (
       title ===
         'Greatest of All-Time' ||
       title ===
@@ -670,7 +678,9 @@ export async function fetchChartData(
       title ===
         'Greatest of All-Time Female Songs' ||
       title ===
-        'Greatest of All-Time Top Records'
+        'Greatest of All-Time Top Records' ||
+      title ===
+        'Greatest of All-Time Songs of the Summer'
     ) {
       return parseGoatCsv(csvText);
     }
@@ -797,18 +807,8 @@ export async function fetchChartData(
  *
  * Every following recurrent week:
  *
- *     normal songs:
- *       previous recurrent points × 0.97
- *
- *     selected Christmas songs:
- *       previous recurrent points × 0.80
- *
- * Recurrent status remains tracked even when a song
- * falls outside the displayed Top 20.
- *
- * Recurrent weeks are cumulative across ALL recurrent
- * appearances, including periods where the song returns
- * to the main Hot 100.
+ *     normal songs × 0.97
+ *     selected Christmas songs × 0.80
  */
 
 const FIRST_RECURRENT_WEEK =
@@ -816,23 +816,6 @@ const FIRST_RECURRENT_WEEK =
 
 const MODERN_RECURRENCY_WEEK =
   '02/24/22';
-
-/*
- * ============================================================
- * SPECIAL CHRISTMAS RECURRENT DECAY
- * ============================================================
- *
- * These three songs receive a 20% weekly recurrent
- * points deduction after their first recurrent week.
- *
- * First recurrent week remains the normal +2%.
- *
- * Every following recurrent week:
- *
- *     previous recurrent points × 0.80
- *
- * All other songs continue using × 0.97.
- */
 
 const CHRISTMAS_RECURRENT_SONGS =
   new Set([
@@ -845,7 +828,7 @@ const CHRISTMAS_RECURRENT_SONGS =
       'Ariana Grande'
     ),
     songKey(
-      "Rockin' Around The Christmas The Tree",
+      'Rockin\' Around The Christmas The Tree',
       'Brenda Lee'
     ),
     songKey(
@@ -855,7 +838,11 @@ const CHRISTMAS_RECURRENT_SONGS =
     songKey(
       'Last Christmas',
       'Wham!'
-    ), 
+    ),
+    songKey(
+      'It\'s the Most Wonderful Time of the Year',
+      'Andy Williams'
+    ),
   ]);
 
 function isChristmasRecurrentSong(
@@ -922,9 +909,6 @@ function isModernRecurrencyWeek(
 function isRecurrentEligibleModern(
   entry: WeeklyChartEntry
 ): boolean {
-  /*
-   * More than 20 weeks and below No. 50.
-   */
   if (
     entry.weeksOnChart > 20 &&
     entry.rank > 50
@@ -932,9 +916,6 @@ function isRecurrentEligibleModern(
     return true;
   }
 
-  /*
-   * 53 weeks or more and below No. 30.
-   */
   if (
     entry.weeksOnChart >= 53 &&
     entry.rank > 30
@@ -966,80 +947,45 @@ export function calculateRecurrentChart(
       RecurrentChartEntry[]
     > = {};
 
-  /*
-   * Contains ALL active recurrent songs,
-   * not only the displayed Top 20.
-   */
   const recurrentState =
     new Map<
       string,
       RecurrentState
     >();
 
-  /*
-   * Remembers every song that has ever
-   * entered recurrent.
-   */
   const priorRecurrentAppearance =
     new Set<string>();
 
-  /*
-   * Stores the latest recurrent point value.
-   *
-   * This allows a song to return to the
-   * Hot 100 and later become recurrent again
-   * without receiving another +2% boost.
-   */
   const lastRecurrentPoints =
     new Map<
       string,
       number
     >();
 
-  /*
-   * Stores the TOTAL number of recurrent
-   * chart weeks for every song.
-   *
-   * This map survives when a song returns
-   * to the main Hot 100.
-   */
   const recurrentWeekCounts =
     new Map<
       string,
       number
     >();
 
-  /*
-   * Stores the highest recurrent-chart
-   * position each song has ever achieved.
-   */
   const recurrentPeakPositions =
     new Map<
       string,
       number
     >();
 
-  /*
-   * Previous displayed recurrent Top 20.
-   */
   let previousDisplayedRanks =
     new Map<
       string,
       number
     >();
 
-  /*
-   * Previous displayed recurrent points.
-   */
   let previousDisplayedPoints =
     new Map<
       string,
       number
     >();
 
-  /*
-   * Process chronologically.
-   */
   for (
     let weekIndex = 0;
     weekIndex <
@@ -1067,11 +1013,6 @@ export function calculateRecurrentChart(
         )
       );
 
-    /*
-     * --------------------------------------------------------
-     * BEFORE THE RECURRENT CHART STARTED
-     * --------------------------------------------------------
-     */
     if (
       parseChartDate(
         currentWeek
@@ -1085,12 +1026,6 @@ export function calculateRecurrentChart(
       continue;
     }
 
-    /*
-     * --------------------------------------------------------
-     * 1. Remove recurrent status from songs
-     *    that returned to the main Hot 100.
-     * --------------------------------------------------------
-     */
     for (
       const key of Array.from(
         recurrentState.keys()
@@ -1131,12 +1066,6 @@ export function calculateRecurrentChart(
       }
     }
 
-    /*
-     * --------------------------------------------------------
-     * 2. Find songs that fell off the Hot 100
-     *    this week.
-     * --------------------------------------------------------
-     */
     const newRecurrentKeys =
       new Set<string>();
 
@@ -1160,18 +1089,12 @@ export function calculateRecurrentChart(
             previousEntry.artist
           );
 
-        /*
-         * Still on the main chart.
-         */
         if (
           currentSongKeys.has(key)
         ) {
           continue;
         }
 
-        /*
-         * Already active on recurrent.
-         */
         if (
           recurrentState.has(key)
         ) {
@@ -1185,13 +1108,6 @@ export function calculateRecurrentChart(
             currentWeek
           )
         ) {
-          /*
-           * More than 20 Hot 100 weeks.
-           *
-           * Once the song leaves the main
-           * chart, its final rank is no longer
-           * used to prevent recurrent status.
-           */
           eligible =
             previousEntry.weeksOnChart >=
               20 ||
@@ -1199,9 +1115,6 @@ export function calculateRecurrentChart(
               previousEntry
             );
         } else {
-          /*
-           * Historical reconstruction.
-           */
           eligible =
             previousEntry.weeksOnChart >=
             20;
@@ -1228,14 +1141,6 @@ export function calculateRecurrentChart(
 
         let recurrentPoints: number;
 
-        /*
-         * FIRST recurrent appearance:
-         *
-         * Last Hot 100 points × 1.02
-         *
-         * This remains unchanged even for
-         * the selected Christmas songs.
-         */
         if (
           !hasPriorRecurrentAppearance
         ) {
@@ -1245,15 +1150,6 @@ export function calculateRecurrentChart(
                 1.02
             );
         } else {
-          /*
-           * SUBSEQUENT recurrent appearance:
-           *
-           * Normal songs:
-           * Previous recurrent points × 0.97
-           *
-           * Selected Christmas songs:
-           * Previous recurrent points × 0.80
-           */
           const previousRecurrentPoints =
             lastRecurrentPoints.get(
               key
@@ -1277,11 +1173,6 @@ export function calculateRecurrentChart(
             );
         }
 
-        /*
-         * ----------------------------------------------------
-         * CUMULATIVE RECURRENT WEEK COUNT
-         * ----------------------------------------------------
-         */
         const recurrentWeeks =
           (
             recurrentWeekCounts.get(
@@ -1294,10 +1185,6 @@ export function calculateRecurrentChart(
           recurrentWeeks
         );
 
-        /*
-         * Preserve the previous peak if
-         * the song is returning to recurrent.
-         */
         const previousPeak =
           recurrentPeakPositions.get(
             key
@@ -1331,12 +1218,6 @@ export function calculateRecurrentChart(
       }
     }
 
-    /*
-     * --------------------------------------------------------
-     * 3. Advance the recurrent week count for songs
-     *    that were ALREADY active before this week.
-     * --------------------------------------------------------
-     */
     for (
       const [
         key,
@@ -1365,25 +1246,6 @@ export function calculateRecurrentChart(
         recurrentWeeks;
     }
 
-    /*
-     * --------------------------------------------------------
-     * 4. Apply recurrent decay.
-     * --------------------------------------------------------
-     *
-     * Newly recurrent songs are Week 1
-     * and retain their +2% adjustment.
-     *
-     * Existing recurrent songs:
-     *
-     * Normal songs:
-     *     × 0.97
-     *
-     * Selected Christmas songs:
-     *     × 0.80
-     *
-     * Returning songs are NOT treated as
-     * recurrent debuts.
-     */
     for (
       const state of recurrentState.values()
     ) {
@@ -1406,11 +1268,6 @@ export function calculateRecurrentChart(
       }
     }
 
-    /*
-     * --------------------------------------------------------
-     * 5. Rank the COMPLETE recurrent pool.
-     * --------------------------------------------------------
-     */
     const rankedRecurrentSongs =
       Array.from(
         recurrentState.entries()
@@ -1423,12 +1280,6 @@ export function calculateRecurrentChart(
           a.recurrentPoints
       );
 
-    /*
-     * --------------------------------------------------------
-     * 6. Update the ALL-TIME recurrent peak
-     *    for every active recurrent song.
-     * --------------------------------------------------------
-     */
     rankedRecurrentSongs.forEach(
       (
         [
@@ -1473,13 +1324,6 @@ export function calculateRecurrentChart(
       }
     );
 
-    /*
-     * Historical charts are hidden until
-     * there are at least 20 qualifying songs.
-     *
-     * Modern recurrent charts display whenever
-     * at least one qualifying recurrent song exists.
-     */
     const shouldDisplayChart =
       isModernRecurrencyWeek(
         currentWeek
@@ -1496,10 +1340,6 @@ export function calculateRecurrentChart(
         currentWeek
       ] = [];
 
-      /*
-       * Recurrent state still remains active
-       * even when the chart is not displayed.
-       */
       for (
         const [
           key,
@@ -1528,11 +1368,6 @@ export function calculateRecurrentChart(
       continue;
     }
 
-    /*
-     * --------------------------------------------------------
-     * 7. Build the displayed Top 20.
-     * --------------------------------------------------------
-     */
     const displayedSongs =
       rankedRecurrentSongs.slice(
         0,
@@ -1585,9 +1420,6 @@ export function calculateRecurrentChart(
           state.recurrentWeeks ===
             1;
 
-        /*
-         * BEST-EVER recurrent position.
-         */
         const peakPosition =
           recurrentPeakPositions.get(
             key
@@ -1644,11 +1476,6 @@ export function calculateRecurrentChart(
       }
     );
 
-    /*
-     * --------------------------------------------------------
-     * 8. Remember EVERY active recurrent song.
-     * --------------------------------------------------------
-     */
     for (
       const [
         key,
@@ -1667,9 +1494,6 @@ export function calculateRecurrentChart(
         state.recurrentPoints
       );
 
-      /*
-       * Keep the persistent peak synchronized.
-       */
       if (
         state.peakPosition !== null
       ) {
@@ -1685,24 +1509,8 @@ export function calculateRecurrentChart(
 
     previousDisplayedPoints =
       currentDisplayedPoints;
-
-    /*
-     * IMPORTANT:
-     *
-     * There is NO recurrentWeeks += 1 here anymore.
-     *
-     * The cumulative counter is updated at the
-     * beginning of each recurrent week above.
-     */
   }
 
-  /*
-   * The recurrent chart itself begins on
-   * August 19, 2010.
-   *
-   * Earlier Hot 100 weeks are used internally
-   * but are not selectable recurrent weeks.
-   */
   const recurrentAvailableWeeks =
     chronologicalWeeks
       .filter(
@@ -1712,12 +1520,6 @@ export function calculateRecurrentChart(
       )
       .reverse();
 
-  /*
-   * Use the selected week only if it is
-   * actually within the recurrent chart.
-   *
-   * Otherwise use the latest recurrent week.
-   */
   const selectedWeek =
     weeklyData.week &&
     recurrentAvailableWeeks.includes(
@@ -1795,11 +1597,6 @@ export async function fetchWeeklyChartData(
   }
 
   try {
-    /*
-     * Weekly data is approximately 10 MB,
-     * so it must never enter Next.js's
-     * 2 MB data cache.
-     */
     const response =
       await fetch(
         getFreshCsvUrl(csvUrl),
@@ -1986,9 +1783,6 @@ export async function fetchWeeklyChartData(
             a.rank - b.rank
         );
 
-      /*
-       * Update cumulative #1 total.
-       */
       for (
         const row of sortedRows
       ) {
@@ -2014,9 +1808,6 @@ export async function fetchWeeklyChartData(
           ) + 1;
       }
 
-      /*
-       * Build entries for this week.
-       */
       entriesByWeek[
         currentWeek
       ] = sortedRows.map(
@@ -2155,9 +1946,6 @@ export async function fetchWeeklyChartData(
         }
       );
 
-      /*
-       * Find current #1 song.
-       */
       const numberOneRow =
         sortedRows.find(
           (row) =>
@@ -2222,7 +2010,13 @@ export async function fetchWeeklyChartData(
       weeksAtNumberOneByWeek: {},
     };
   }
-}  
+}
+
+/*
+ * ============================================================
+ * WEEKLY ALBUMS
+ * ============================================================
+ */
 
 const ALBUMS_WEEKLY_CSV_URL =
   'https://docs.google.com/spreadsheets/d/1hwXa1A9lpc8dti9kcnUK3p_pYmL4JmyHtAaPPL6S3s4/export?format=csv&gid=709193280';
@@ -2279,10 +2073,6 @@ export async function fetchWeeklyAlbumChartData(
       { artist: string; artwork: string; creditedArtists: string[] }
     >();
 
-    // Unique Albums CSV:
-    // B = album title + display artist (line break)
-    // C = artwork
-    // D = credited artists (comma-separated)
     for (const row of uniqueAlbumRows) {
       const displayCell = row[1] ?? '';
       const lines = displayCell
@@ -2318,12 +2108,6 @@ export async function fetchWeeklyAlbumChartData(
       }>
     > = {};
 
-    // Weekly Albums CSV:
-    // A = week
-    // B = rank
-    // C = album title
-    // D = points
-    // E = artist
     for (const row of weeklyRows) {
       const week = row[0]?.trim() ?? '';
       const rank = parseChartNumber(row[1]);
@@ -2349,8 +2133,8 @@ export async function fetchWeeklyAlbumChartData(
     }
 
     const availableWeeks = Object.keys(groupedRows).sort(
-  (a, b) => parseChartDate(b) - parseChartDate(a),
-);
+      (a, b) => parseChartDate(b) - parseChartDate(a),
+    );
 
     if (!availableWeeks.length) return emptyPayload;
 
@@ -2445,7 +2229,6 @@ export async function fetchWeeklyArtistChartData(
   };
 
   try {
-    // Reuse the existing Hot 100 parser and its weekly data.
     const hot100Payload = await fetchWeeklyChartData(HOT100_CSV_URL);
 
     const availableWeeks = hot100Payload.availableWeeks;
@@ -2480,7 +2263,6 @@ export async function fetchWeeklyArtistChartData(
         for (const artist of creditedArtists) {
           const key = normalizeChartName(artist);
 
-          // Every credited artist receives the song's full points.
           artistPoints.set(
             key,
             (artistPoints.get(key) ?? 0) + (song.points ?? 0),

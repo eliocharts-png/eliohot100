@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
@@ -417,9 +418,16 @@ export default function SiteHeader() {
 
                 <a
                   href="/goat/female"
-                  className="block px-4 py-2.5 font-brown-regular text-xs text-white transition-colors duration-150 hover:bg-[#0050FF] hover:text-white"
+                  className="block border-b border-white/10 px-4 py-2.5 font-brown-regular text-xs text-white transition-colors duration-150 hover:bg-[#0050FF] hover:text-white"
                 >
                   Female Songs
+                </a>
+
+                <a
+                  href="/goat/songs-of-the-summer"
+                  className="block px-4 py-2.5 font-brown-regular text-xs text-white transition-colors duration-150 hover:bg-[#0050FF] hover:text-white"
+                >
+                  Songs of the Summer
                 </a>
               </div>
             </div>
@@ -704,9 +712,17 @@ export default function SiteHeader() {
                   <a
                     href="/goat/female"
                     onClick={closeMobileMenu}
-                    className="block pt-2 font-brown-regular text-xs text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
+                    className="block py-2 font-brown-regular text-xs text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
                   >
                     Female Songs
+                  </a>
+
+                  <a
+                    href="/goat/songs-of-the-summer"
+                    onClick={closeMobileMenu}
+                    className="block py-2 font-brown-regular text-xs text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
+                  >
+                    Songs of the Summer
                   </a>
                 </div>
               </div>
