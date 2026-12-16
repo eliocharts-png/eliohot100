@@ -97,10 +97,8 @@ export default function WeeklyArtistChartDetail({
 
   const currentEntries = useMemo(
     () =>
-      (
-        entriesByWeek?.[selectedWeek] ??
-        entries
-      ).slice(0, 20),
+      entriesByWeek?.[selectedWeek] ??
+      entries,
     [entriesByWeek, selectedWeek, entries]
   );
 

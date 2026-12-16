@@ -22,13 +22,14 @@ function ArtistChartSkeleton() {
 
       {/* WEEK SELECTOR */}
 
-      <div className="flex items-center justify-center bg-white px-4 py-3">
+      <div className="flex justify-center bg-white px-4 py-3">
         <div className="h-10 w-52 animate-pulse bg-black/[0.08]" />
       </div>
 
       {/* BLUE HEADER */}
 
       <div className="mx-auto max-w-6xl px-3 sm:px-6">
+
         <div className="relative flex h-12 items-center justify-center bg-[#0050FF] px-4 py-3 sm:px-6">
 
           <div className="absolute left-4 h-3 w-16 animate-pulse bg-white/20 sm:left-6 sm:w-20" />
@@ -36,6 +37,7 @@ function ArtistChartSkeleton() {
           <div className="h-3 w-44 animate-pulse bg-white/20 sm:w-64" />
 
         </div>
+
       </div>
 
       {/* CHART */}
@@ -57,13 +59,13 @@ function ArtistChartSkeleton() {
 
                   <div className="flex h-[4.6rem] w-7 flex-shrink-0 flex-col overflow-hidden">
 
-                    <div className="flex flex-1 animate-pulse items-center justify-center bg-black/[0.06]" />
+                    <div className="flex-1 animate-pulse bg-black/[0.06]" />
 
-                    <div className="flex flex-1 animate-pulse items-center justify-center bg-[#0050FF]/20" />
+                    <div className="flex-1 animate-pulse bg-[#0050FF]/20" />
 
                   </div>
 
-                  <div className="flex h-7 w-7 flex-shrink-0 animate-pulse items-center justify-center bg-black/[0.05]" />
+                  <div className="h-7 w-7 flex-shrink-0 animate-pulse bg-black/[0.05]" />
 
                   <div className="h-[4.6rem] w-[4.6rem] flex-shrink-0 animate-pulse bg-black/[0.07]" />
 
@@ -85,9 +87,9 @@ function ArtistChartSkeleton() {
 
                   <div className="flex w-12 flex-shrink-0 flex-col">
 
-                    <div className="flex flex-1 animate-pulse items-center justify-center bg-black/[0.06]" />
+                    <div className="flex-1 animate-pulse bg-black/[0.06]" />
 
-                    <div className="flex flex-1 animate-pulse items-center justify-center bg-[#0050FF]/20" />
+                    <div className="flex-1 animate-pulse bg-[#0050FF]/20" />
 
                   </div>
 
@@ -105,7 +107,7 @@ function ArtistChartSkeleton() {
 
                       <div className="h-7 w-[65%] animate-pulse bg-black/[0.07]" />
 
-                      <div className="h-5 w-[40%] animate-pulse bg-black/[0.05]" />
+                      <div className="h-4 w-[45%] animate-pulse bg-black/[0.05]" />
 
                     </div>
 
@@ -128,10 +130,11 @@ function ArtistChartSkeleton() {
 }
 
 /* =========================================================
- * PAGE
+ * WEEKLY ARTIST CHART PAGE
  * ======================================================= */
 
 export default function ArtistsPage() {
+
   const [weeklyChart, setWeeklyChart] =
     useState<
       Awaited<
@@ -143,10 +146,19 @@ export default function ArtistsPage() {
     useState(true);
 
   /* =======================================================
-   * LOAD INITIAL ARTIST CHART
+   * LOAD WEEKLY ARTIST CHART
+   *
+   * Chart size is determined by weeklyArtistData.ts.
+   *
+   * Through August 18, 2022: Top 20
+   * August 25, 2022 onward: Top 50
+   *
+   * No additional ranking restrictions are applied here.
    * ===================================================== */
 
   useEffect(() => {
+    let cancelled = false;
+
     async function loadWeeklyChart() {
       try {
         setChartLoading(true);
@@ -154,20 +166,93 @@ export default function ArtistsPage() {
         const data =
           await fetchWeeklyArtistData();
 
+        if (cancelled) {
+          return;
+        }
+
+        /* ===============================================
+         * ARTIST CHART DIAGNOSTICS
+         * ============================================= */
+
+        console.log(
+          '========================================'
+        );
+
+        console.log(
+          'ELIO ARTIST CHART DEBUG'
+        );
+
+        console.log(
+          'Selected week:',
+          data.week
+        );
+
+        console.log(
+          'Total artists:',
+          data.entries.length
+        );
+
+        console.log(
+          'Artists in entriesByWeek:',
+          data.entriesByWeek[data.week]?.length ?? 0
+        );
+
+        console.log(
+          'Available weeks:',
+          data.availableWeeks.length
+        );
+
+        console.log(
+          'Soundtrack included:',
+          data.entries.some(
+            (entry) =>
+              entry.artist
+                .trim()
+                .toLowerCase() === 'soundtrack'
+          )
+        );
+
+        console.log(
+          'Last ranked artist:',
+          data.entries[data.entries.length - 1]
+        );
+
+        console.log(
+          '========================================'
+        );
+
+        /* ===============================================
+         * STORE COMPLETE CHART DATA
+         * ============================================= */
+
         setWeeklyChart(data);
+
       } catch (error) {
+
         console.error(
           'Failed to load weekly artist chart:',
           error
         );
 
-        setWeeklyChart(null);
+        if (!cancelled) {
+          setWeeklyChart(null);
+        }
+
       } finally {
-        setChartLoading(false);
+
+        if (!cancelled) {
+          setChartLoading(false);
+        }
+
       }
     }
 
     void loadWeeklyChart();
+
+    return () => {
+      cancelled = true;
+    };
+
   }, []);
 
   return (
@@ -193,6 +278,7 @@ export default function ArtistsPage() {
                 ARTIST CHART
               </h1>
 
+
             </div>
 
           </div>
@@ -209,33 +295,43 @@ export default function ArtistsPage() {
 
         {/* =================================================
          * ARTIST CHART
+         *
+         * Pass every eligible artist to the component.
+         * No hardcoded Top 20 restriction.
          * =============================================== */}
 
         {!chartLoading &&
           weeklyChart &&
           weeklyChart.entries.length > 0 && (
+
             <div className="pb-16 sm:pb-24">
 
               <WeeklyArtistChartDetail
                 title="ARTIST CHART"
+
                 weekLabel={
                   weeklyChart.displayWeek
                 }
+
                 week={
                   weeklyChart.week
                 }
+
                 availableWeeks={
                   weeklyChart.availableWeeks
                 }
+
                 entries={
                   weeklyChart.entries
                 }
+
                 entriesByWeek={
                   weeklyChart.entriesByWeek
                 }
               />
 
             </div>
+
           )}
 
         {/* =================================================
@@ -243,15 +339,21 @@ export default function ArtistsPage() {
          * =============================================== */}
 
         {!chartLoading &&
-          weeklyChart &&
-          weeklyChart.entries.length === 0 && (
+          (
+            !weeklyChart ||
+            weeklyChart.entries.length === 0
+          ) && (
+
             <div className="mx-auto max-w-6xl px-3 pb-16 sm:px-6 sm:pb-24">
 
               <p className="py-8 text-center font-brown-regular text-xs uppercase tracking-[0.15em] text-black/50">
+
                 NO ARTIST CHART DATA
+
               </p>
 
             </div>
+
           )}
 
       </div>

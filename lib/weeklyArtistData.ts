@@ -5,6 +5,10 @@ import {
   HOT_100_CSV_URL,
 } from './artistData';
 
+/* =========================================================
+ * TYPES
+ * ======================================================= */
+
 export type WeeklyArtistEntry = {
   week: string;
 
@@ -16,7 +20,6 @@ export type WeeklyArtistEntry = {
   rank: number;
   artist: string;
   artwork?: string;
-
   points: number;
 
   lastWeekRank: number | null;
@@ -46,7 +49,6 @@ export type WeeklyArtistPayload = {
   week: string;
   displayWeek: string;
   availableWeeks: string[];
-
   entries: WeeklyArtistEntry[];
 
   entriesByWeek: Record<
@@ -56,10 +58,7 @@ export type WeeklyArtistPayload = {
 };
 
 /* =========================================================
- * ARTISTS SHEET
- *
- * Column A = Artist
- * Column O = Artist Image
+ * DATA SOURCES
  * ======================================================= */
 
 const ARTISTS_CSV_URL =
@@ -67,56 +66,45 @@ const ARTISTS_CSV_URL =
 
 const ARTIST_IMAGE_COLUMN_INDEX = 14;
 
-/* =========================================================
- * TOP RECORDS SHEET
- *
- * A = Week
- * B = Rank
- * C = Album Title
- * D = Units
- * E = Artists
- * ======================================================= */
-
 const TOP_RECORDS_CSV_URL =
   'https://docs.google.com/spreadsheets/d/1hwXa1A9lpc8dti9kcnUK3p_pYmL4JmyHtAaPPL6S3s4/export?format=csv&gid=709193280';
+
+/* =========================================================
+ * ARTIST CHART SIZE HISTORY
+ *
+ * Through August 18, 2022: Top 20
+ * August 25, 2022 onward: Top 50
+ * ======================================================= */
+
+const ARTIST_TOP_50_START_DATE = '8/25/22';
+
+/* =========================================================
+ * EXCLUDED ARTIST CREDITS
+ *
+ * These credits cannot appear on the Artist Chart.
+ * Matching is case-insensitive.
+ * ======================================================= */
+
+const EXCLUDED_ARTISTS = new Set([
+  'soundtrack',
+]);
+
+/* =========================================================
+ * SCORING METHODOLOGY
+ * ======================================================= */
 
 const TOP_RECORDS_START_DATE = '11/5/26';
 
 const NEW_METHODOLOGY_START_DATE = '11/5/26';
 
-/* =========================================================
- * NEW ARTIST CHART METHODOLOGY
- *
- * Effective November 5, 2026 onward.
- *
- * HOT 100:
- * - Sum the raw points of all charting songs.
- * - No weighting or normalization.
- * - Overall #1 song = +50 points.
- *
- * TOP RECORDS:
- * - Album base points = units / 200 / 2.
- * - Albums are ordered by chart rank.
- * - Best-ranked album receives 100%.
- * - Second-best receives 50%.
- * - Third-best receives 25%.
- * - Fourth-best receives 12.5%, etc.
- * - Overall #1 album = +50 points.
- *
- * No category normalization.
- * No additional simultaneous #1 bonus.
- *
- * Historical weeks before November 12, 2026
- * retain the original scoring methodology.
- * ======================================================= */
-
 const ADDITIONAL_ALBUM_DECAY = 0.50;
 
 const NUMBER_ONE_SONG_BONUS = 50;
+
 const NUMBER_ONE_ALBUM_BONUS = 50;
 
 /* =========================================================
- * TYPES
+ * INTERNAL TYPES
  * ======================================================= */
 
 type Hot100Row = {
@@ -153,8 +141,41 @@ type AlbumEntry = {
   units: number;
 };
 
+type ArtistWeekData = {
+  artist: string;
+  songs: Hot100Row[];
+  albums: AlbumEntry[];
+};
+
+type ArtistScoreRow = {
+  artist: string;
+  points: number;
+  songs: Hot100Row[];
+  albums: AlbumEntry[];
+
+  rawHot100Score: number;
+  rawAlbumsScore: number;
+
+  bestHot100Rank: number;
+  bestAlbumRank: number;
+
+  songNo1Bonus: number;
+  albumNo1Bonus: number;
+};
+
+type ArtistChartHistory = {
+  peak: number;
+  weeks: number;
+  weeksAtNumberOne: number;
+
+  chartHistory: Array<{
+    week: string;
+    rank: number;
+  }>;
+};
+
 /* =========================================================
- * NORMALIZATION
+ * NORMALIZE TEXT
  * ======================================================= */
 
 function normalize(value: string): string {
@@ -162,6 +183,18 @@ function normalize(value: string): string {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
+}
+
+/* =========================================================
+ * ARTIST ELIGIBILITY
+ * ======================================================= */
+
+function isExcludedArtist(
+  artist: string
+): boolean {
+  return EXCLUDED_ARTISTS.has(
+    normalize(artist)
+  );
 }
 
 /* =========================================================
@@ -179,10 +212,12 @@ function songKey(
 }
 
 /* =========================================================
- * DATE
+ * PARSE CHART DATE
  * ======================================================= */
 
-function parseDate(value: string): number {
+function parseDate(
+  value: string
+): number {
   const trimmed = value.trim();
 
   if (!trimmed) {
@@ -224,6 +259,21 @@ function parseDate(value: string): number {
 }
 
 /* =========================================================
+ * DETERMINE WEEKLY CHART SIZE
+ * ======================================================= */
+
+function getArtistChartLimit(
+  week: string
+): number {
+  return (
+    parseDate(week) >=
+    parseDate(ARTIST_TOP_50_START_DATE)
+  )
+    ? 50
+    : 20;
+}
+
+/* =========================================================
  * METHODOLOGY DATE CHECK
  * ======================================================= */
 
@@ -237,7 +287,7 @@ function usesNewMethodology(
 }
 
 /* =========================================================
- * DATE LABEL
+ * FORMAT DATE LABEL
  * ======================================================= */
 
 export function formatDateLabel(
@@ -291,33 +341,31 @@ export function formatDateLabel(
     'DECEMBER',
   ];
 
-  if (
-    month < 1 ||
-    month > 12
-  ) {
+  if (month < 1 || month > 12) {
     return value;
   }
 
-  return `WEEK OF ${months[month - 1]} ${day}, ${fullYear}`;
+  return `WEEK OF ${
+    months[month - 1]
+  } ${day}, ${fullYear}`;
 }
 
 /* =========================================================
- * CACHE-BUSTED URL
+ * FRESH CSV URL
  * ======================================================= */
 
 function freshUrl(
   url: string
 ): string {
-  const separator =
-    url.includes('?')
-      ? '&'
-      : '?';
+  const separator = url.includes('?')
+    ? '&'
+    : '?';
 
   return `${url}${separator}_=${Date.now()}`;
 }
 
 /* =========================================================
- * CSV FETCH
+ * FETCH CSV
  * ======================================================= */
 
 async function fetchCsv(
@@ -334,13 +382,12 @@ async function fetchCsv(
     `[weeklyArtistData] Loading ${label}...`
   );
 
-  const response =
-    await fetch(
-      freshUrl(url),
-      {
-        cache: 'no-store',
-      }
-    );
+  const response = await fetch(
+    freshUrl(url),
+    {
+      cache: 'no-store',
+    }
+  );
 
   if (!response.ok) {
     const errorText =
@@ -356,8 +403,7 @@ async function fetchCsv(
     );
   }
 
-  const text =
-    await response.text();
+  const text = await response.text();
 
   if (!text.trim()) {
     throw new Error(
@@ -373,29 +419,27 @@ async function fetchCsv(
 }
 
 /* =========================================================
- * SONGS SHEET
+ * FETCH SONGS
  *
- * Column B = Song title + artist credit
- * Column D = Artists involved in the song
+ * Column B: Song title and artist credit
+ * Column D: Individual artist credits
  * ======================================================= */
 
 async function fetchSongRecords(): Promise<
   SongRecord[]
 > {
-  const csv =
-    await fetchCsv(
-      SONGS_CSV_URL,
-      'SONGS'
-    );
+  const csv = await fetchCsv(
+    SONGS_CSV_URL,
+    'SONGS'
+  );
 
-  const parsed =
-    Papa.parse<string[]>(
-      csv,
-      {
-        header: false,
-        skipEmptyLines: true,
-      }
-    );
+  const parsed = Papa.parse<string[]>(
+    csv,
+    {
+      header: false,
+      skipEmptyLines: true,
+    }
+  );
 
   const songs: SongRecord[] = [];
 
@@ -406,47 +450,30 @@ async function fetchSongRecords(): Promise<
     const artistField =
       row[3]?.trim() ?? '';
 
-    if (
-      !content ||
-      !artistField
-    ) {
+    if (!content || !artistField) {
       continue;
     }
 
-    const parts =
-      content
-        .split(/\r?\n/)
-        .map(
-          (value) =>
-            value.trim()
-        )
-        .filter(Boolean);
+    const parts = content
+      .split(/\r?\n/)
+      .map((value) => value.trim())
+      .filter(Boolean);
 
-    const title =
-      parts[0] ?? '';
+    const title = parts[0] ?? '';
 
     const artistCredit =
       parts[1] ?? '';
 
-    if (
-      !title ||
-      !artistCredit
-    ) {
+    if (!title || !artistCredit) {
       continue;
     }
 
-    const artists =
-      artistField
-        .split(',')
-        .map(
-          (artist) =>
-            artist.trim()
-        )
-        .filter(Boolean);
+    const artists = artistField
+      .split(',')
+      .map((artist) => artist.trim())
+      .filter(Boolean);
 
-    if (
-      artists.length === 0
-    ) {
+    if (artists.length === 0) {
       continue;
     }
 
@@ -465,32 +492,30 @@ async function fetchSongRecords(): Promise<
 }
 
 /* =========================================================
- * HOT 100 SHEET
+ * FETCH HOT 100
  *
- * A = Week
- * B = Rank
- * C = Song / Artist
- * D = Points
- * K = Artwork
+ * Column A: Week
+ * Column B: Rank
+ * Column C: Song title and artist
+ * Column D: Points
+ * Column K: Artwork
  * ======================================================= */
 
 async function fetchHot100(): Promise<
   Hot100Row[]
 > {
-  const csv =
-    await fetchCsv(
-      HOT_100_CSV_URL,
-      'HOT 100'
-    );
+  const csv = await fetchCsv(
+    HOT_100_CSV_URL,
+    'HOT 100'
+  );
 
-  const parsed =
-    Papa.parse<string[]>(
-      csv,
-      {
-        header: false,
-        skipEmptyLines: true,
-      }
-    );
+  const parsed = Papa.parse<string[]>(
+    csv,
+    {
+      header: false,
+      skipEmptyLines: true,
+    }
+  );
 
   const result: Hot100Row[] = [];
 
@@ -498,20 +523,18 @@ async function fetchHot100(): Promise<
     const week =
       row[0]?.trim() ?? '';
 
-    const rank =
-      Number(
-        row[1]?.trim() ?? 0
-      );
+    const rank = Number(
+      row[1]?.trim() ?? 0
+    );
 
     const content =
       row[2]?.trim() ?? '';
 
-    const points =
-      Number(
-        (row[3] ?? '')
-          .replace(/,/g, '')
-          .trim()
-      );
+    const points = Number(
+      (row[3] ?? '')
+        .replace(/,/g, '')
+        .trim()
+    );
 
     const artwork =
       row[10]?.trim() ?? '';
@@ -524,25 +547,17 @@ async function fetchHot100(): Promise<
       continue;
     }
 
-    const parts =
-      content
-        .split(/\r?\n/)
-        .map(
-          (value) =>
-            value.trim()
-        )
-        .filter(Boolean);
+    const parts = content
+      .split(/\r?\n/)
+      .map((value) => value.trim())
+      .filter(Boolean);
 
-    const title =
-      parts[0] ?? '';
+    const title = parts[0] ?? '';
 
     const artistCredit =
       parts[1] ?? '';
 
-    if (
-      !title ||
-      !artistCredit
-    ) {
+    if (!title || !artistCredit) {
       continue;
     }
 
@@ -551,12 +566,10 @@ async function fetchHot100(): Promise<
       rank,
       title,
       artistCredit,
-      artwork:
-        artwork || undefined,
-      points:
-        Number.isFinite(points)
-          ? points
-          : 0,
+      artwork: artwork || undefined,
+      points: Number.isFinite(points)
+        ? points
+        : 0,
     });
   }
 
@@ -568,29 +581,27 @@ async function fetchHot100(): Promise<
 }
 
 /* =========================================================
- * ARTISTS SHEET
+ * FETCH OFFICIAL ARTISTS
  *
- * Column A = Artist
- * Column O = Artist Image
+ * Column A: Artist name
+ * Column O: Artist artwork
  * ======================================================= */
 
 async function fetchArtistRecords(): Promise<
   ArtistRecord[]
 > {
-  const csv =
-    await fetchCsv(
-      ARTISTS_CSV_URL,
-      'ARTISTS'
-    );
+  const csv = await fetchCsv(
+    ARTISTS_CSV_URL,
+    'ARTISTS'
+  );
 
-  const parsed =
-    Papa.parse<string[]>(
-      csv,
-      {
-        header: false,
-        skipEmptyLines: true,
-      }
-    );
+  const parsed = Papa.parse<string[]>(
+    csv,
+    {
+      header: false,
+      skipEmptyLines: true,
+    }
+  );
 
   const records: ArtistRecord[] = [];
 
@@ -620,8 +631,7 @@ async function fetchArtistRecords(): Promise<
 
     records.push({
       artist,
-      artwork:
-        artwork || undefined,
+      artwork: artwork || undefined,
     });
   }
 
@@ -632,8 +642,7 @@ async function fetchArtistRecords(): Promise<
   console.log(
     `[weeklyArtistData] Artists with Column O images: ${
       records.filter(
-        (record) =>
-          Boolean(record.artwork)
+        (record) => Boolean(record.artwork)
       ).length
     }`
   );
@@ -642,60 +651,55 @@ async function fetchArtistRecords(): Promise<
 }
 
 /* =========================================================
- * TOP RECORDS SHEET
+ * FETCH TOP RECORDS
  *
- * A = Week
- * B = Rank
- * C = Album Title
- * D = Units
- * E = Artists
+ * Column A: Week
+ * Column B: Rank
+ * Column C: Album title
+ * Column D: Units
+ * Column E: Artist credits
  *
- * Only weeks beginning November 5, 2026 are included.
+ * Album contribution starts November 5, 2026.
  * ======================================================= */
 
 async function fetchTopRecords(): Promise<
   TopRecordsRow[]
 > {
-  const csv =
-    await fetchCsv(
-      TOP_RECORDS_CSV_URL,
-      'TOP RECORDS'
-    );
+  const csv = await fetchCsv(
+    TOP_RECORDS_CSV_URL,
+    'TOP RECORDS'
+  );
 
-  const parsed =
-    Papa.parse<string[]>(
-      csv,
-      {
-        header: false,
-        skipEmptyLines: true,
-      }
-    );
+  const parsed = Papa.parse<string[]>(
+    csv,
+    {
+      header: false,
+      skipEmptyLines: true,
+    }
+  );
 
   const result: TopRecordsRow[] = [];
 
-  const startDate =
-    parseDate(
-      TOP_RECORDS_START_DATE
-    );
+  const startDate = parseDate(
+    TOP_RECORDS_START_DATE
+  );
 
   for (const row of parsed.data) {
     const week =
       row[0]?.trim() ?? '';
 
-    const rank =
-      Number(
-        row[1]?.trim() ?? 0
-      );
+    const rank = Number(
+      row[1]?.trim() ?? 0
+    );
 
     const title =
       row[2]?.trim() ?? '';
 
-    const units =
-      Number(
-        (row[3] ?? '')
-          .replace(/,/g, '')
-          .trim()
-      );
+    const units = Number(
+      (row[3] ?? '')
+        .replace(/,/g, '')
+        .trim()
+    );
 
     const artistField =
       row[4]?.trim() ?? '';
@@ -712,18 +716,12 @@ async function fetchTopRecords(): Promise<
       continue;
     }
 
-    const artists =
-      artistField
-        .split(',')
-        .map(
-          (artist) =>
-            artist.trim()
-        )
-        .filter(Boolean);
+    const artists = artistField
+      .split(',')
+      .map((artist) => artist.trim())
+      .filter(Boolean);
 
-    if (
-      artists.length === 0
-    ) {
+    if (artists.length === 0) {
       continue;
     }
 
@@ -754,26 +752,21 @@ async function fetchTopRecords(): Promise<
 /* =========================================================
  * WEIGHTED ALBUM SCORE
  *
- * Albums are sorted by chart rank.
- *
- * First album: 100%
+ * Highest-charting album: 100%
  * Second album: 50%
  * Third album: 25%
  * Fourth album: 12.5%
  * Fifth album: 6.25%
  * And so on.
  *
- * Base album points = units / 200 / 2.
+ * Base points = Album units / 400
  * ======================================================= */
 
 function calculateWeightedAlbumScore(
   albums: AlbumEntry[]
 ): number {
-  const sorted = [
-    ...albums,
-  ].sort(
-    (a, b) =>
-      a.rank - b.rank
+  const sorted = [...albums].sort(
+    (a, b) => a.rank - b.rank
   );
 
   return sorted.reduce(
@@ -781,15 +774,13 @@ function calculateWeightedAlbumScore(
       const basePoints =
         album.units / 200 / 2;
 
-      const weight =
-        Math.pow(
-          ADDITIONAL_ALBUM_DECAY,
-          index
-        );
+      const weight = Math.pow(
+        ADDITIONAL_ALBUM_DECAY,
+        index
+      );
 
       return (
-        total +
-        basePoints * weight
+        total + basePoints * weight
       );
     },
     0
@@ -797,12 +788,11 @@ function calculateWeightedAlbumScore(
 }
 
 /* =========================================================
- * NUMBER ONE BONUS
+ * NUMBER ONE BONUSES
  *
- * #1 Hot 100 song = +50
- * #1 album = +50
- *
- * No additional simultaneous #1 bonus.
+ * #1 Hot 100 song: +50
+ * #1 Top Records album: +50
+ * Maximum combined bonus: +100
  * ======================================================= */
 
 function calculateNumberOneBonus(
@@ -811,28 +801,30 @@ function calculateNumberOneBonus(
 ): number {
   const hasNumberOneSong =
     songs.some(
-      (song) =>
-        song.rank === 1
+      (song) => song.rank === 1
     );
 
   const hasNumberOneAlbum =
     albums.some(
-      (album) =>
-        album.rank === 1
+      (album) => album.rank === 1
     );
 
   return (
-    (hasNumberOneSong
-      ? NUMBER_ONE_SONG_BONUS
-      : 0) +
-    (hasNumberOneAlbum
-      ? NUMBER_ONE_ALBUM_BONUS
-      : 0)
+    (
+      hasNumberOneSong
+        ? NUMBER_ONE_SONG_BONUS
+        : 0
+    ) +
+    (
+      hasNumberOneAlbum
+        ? NUMBER_ONE_ALBUM_BONUS
+        : 0
+    )
   );
 }
 
 /* =========================================================
- * MOVEMENT
+ * MOVEMENT ICON
  * ======================================================= */
 
 function getMovementIcon(
@@ -840,52 +832,40 @@ function getMovementIcon(
   lastRank: number | null,
   hadPriorAppearance: boolean
 ): WeeklyArtistEntry['movementIcon'] {
-  if (
-    lastRank === null
-  ) {
+  if (lastRank === null) {
     return hadPriorAppearance
       ? 'reentry'
       : 'debut';
   }
 
-  if (
-    currentRank <
-    lastRank
-  ) {
+  if (currentRank < lastRank) {
     return 'up';
   }
 
-  if (
-    currentRank >
-    lastRank
-  ) {
+  if (currentRank > lastRank) {
     return 'down';
   }
 
   return 'nonmover';
 }
 
+/* =========================================================
+ * MOVEMENT ARROW
+ * ======================================================= */
+
 function getArrow(
   currentRank: number,
   lastRank: number | null
 ): WeeklyArtistEntry['arrow'] {
-  if (
-    lastRank === null
-  ) {
+  if (lastRank === null) {
     return 'NEW';
   }
 
-  if (
-    currentRank <
-    lastRank
-  ) {
+  if (currentRank < lastRank) {
     return '▲';
   }
 
-  if (
-    currentRank >
-    lastRank
-  ) {
+  if (currentRank > lastRank) {
     return '▼';
   }
 
@@ -893,15 +873,13 @@ function getArrow(
 }
 
 /* =========================================================
- * BULLET
+ * BULLET INDICATOR
  * ======================================================= */
 
 function getShowBullet(
   movementIcon: WeeklyArtistEntry['movementIcon'],
   currentPoints: number,
-  previousEntry:
-    | WeeklyArtistEntry
-    | undefined
+  previousEntry: WeeklyArtistEntry | undefined
 ): boolean {
   if (
     movementIcon === 'reentry' ||
@@ -910,16 +888,13 @@ function getShowBullet(
     return true;
   }
 
-  if (
-    movementIcon === 'up'
-  ) {
+  if (movementIcon === 'up') {
     return true;
   }
 
   if (
     previousEntry &&
-    currentPoints >
-      previousEntry.points
+    currentPoints > previousEntry.points
   ) {
     return true;
   }
@@ -928,7 +903,7 @@ function getShowBullet(
 }
 
 /* =========================================================
- * MAIN
+ * MAIN WEEKLY ARTIST CHART FUNCTION
  * ======================================================= */
 
 export async function fetchWeeklyArtistData(
@@ -983,25 +958,19 @@ export async function fetchWeeklyArtistData(
       '[weeklyArtistData] ==============================='
     );
 
-    if (
-      songs.length === 0
-    ) {
+    if (songs.length === 0) {
       throw new Error(
         'SONGS sheet returned zero usable songs.'
       );
     }
 
-    if (
-      hot100.length === 0
-    ) {
+    if (hot100.length === 0) {
       throw new Error(
         'HOT 100 sheet returned zero usable rows.'
       );
     }
 
-    if (
-      artistRecords.length === 0
-    ) {
+    if (artistRecords.length === 0) {
       throw new Error(
         'ARTISTS sheet returned zero usable artists.'
       );
@@ -1059,14 +1028,16 @@ export async function fetchWeeklyArtistData(
       Record<string, Hot100Row[]> = {};
 
     for (const row of hot100) {
-      if (
-        !groupedRows[row.week]
-      ) {
+      if (!groupedRows[row.week]) {
         groupedRows[row.week] = [];
       }
 
       groupedRows[row.week].push(row);
     }
+
+    /* =====================================================
+     * AVAILABLE CHART WEEKS
+     * =================================================== */
 
     const availableWeeks =
       Array.from(
@@ -1078,19 +1049,16 @@ export async function fetchWeeklyArtistData(
         ])
       ).sort(
         (a, b) =>
-          parseDate(b) -
-          parseDate(a)
+          parseDate(b) - parseDate(a)
       );
 
     console.log(
       `[weeklyArtistData] Available weeks: ${availableWeeks.length}`
     );
 
-    if (
-      availableWeeks.length === 0
-    ) {
+    if (availableWeeks.length === 0) {
       throw new Error(
-        'No valid chart weeks were found in the HOT 100 or TOP RECORDS sheets.'
+        'No valid chart weeks were found.'
       );
     }
 
@@ -1100,9 +1068,7 @@ export async function fetchWeeklyArtistData(
 
     const week =
       selectedWeek &&
-      availableWeeks.includes(
-        selectedWeek
-      )
+      availableWeeks.includes(selectedWeek)
         ? selectedWeek
         : availableWeeks[0];
 
@@ -1117,14 +1083,7 @@ export async function fetchWeeklyArtistData(
     const artistHistory:
       Record<
         string,
-        Record<
-          string,
-          {
-            artist: string;
-            songs: Hot100Row[];
-            albums: AlbumEntry[];
-          }
-        >
+        Record<string, ArtistWeekData>
       > = {};
 
     let matchedHot100Rows = 0;
@@ -1132,16 +1091,18 @@ export async function fetchWeeklyArtistData(
 
     /* =====================================================
      * ADD HOT 100 ENTRIES
+     *
+     * All individually credited artists receive
+     * the full points of each song.
      * =================================================== */
 
     for (const row of hot100) {
-      const song =
-        songMap.get(
-          songKey(
-            row.title,
-            row.artistCredit
-          )
-        );
+      const song = songMap.get(
+        songKey(
+          row.title,
+          row.artistCredit
+        )
+      );
 
       if (!song) {
         unmatchedHot100Rows++;
@@ -1151,16 +1112,13 @@ export async function fetchWeeklyArtistData(
       matchedHot100Rows++;
 
       for (const artist of song.artists) {
-        const key =
-          normalize(artist);
+        const key = normalize(artist);
 
         if (!artistHistory[key]) {
           artistHistory[key] = {};
         }
 
-        if (
-          !artistHistory[key][row.week]
-        ) {
+        if (!artistHistory[key][row.week]) {
           artistHistory[key][row.week] = {
             artist,
             songs: [],
@@ -1183,22 +1141,17 @@ export async function fetchWeeklyArtistData(
 
     /* =====================================================
      * ADD TOP RECORDS ENTRIES
-     *
-     * Each credited artist receives the full album entry.
      * =================================================== */
 
     for (const row of topRecords) {
       for (const artist of row.artists) {
-        const key =
-          normalize(artist);
+        const key = normalize(artist);
 
         if (!artistHistory[key]) {
           artistHistory[key] = {};
         }
 
-        if (
-          !artistHistory[key][row.week]
-        ) {
+        if (!artistHistory[key][row.week]) {
           artistHistory[key][row.week] = {
             artist,
             songs: [],
@@ -1221,81 +1174,67 @@ export async function fetchWeeklyArtistData(
       }`
     );
 
-    if (
-      Object.keys(artistHistory).length === 0
-    ) {
-      throw new Error(
-        'No artist history could be created. The SONGS and HOT 100 song/artist formatting is not matching.'
+    /* =====================================================
+     * CHRONOLOGICAL ORDER
+     *
+     * Oldest week first for historical calculations.
+     * =================================================== */
+
+    const chronologicalWeeks =
+      [...availableWeeks].sort(
+        (a, b) =>
+          parseDate(a) - parseDate(b)
       );
-    }
-
-    /* =====================================================
-     * CHRONOLOGICAL WEEKS
-     * =================================================== */
-
-    const chronologicalWeeks = [
-      ...availableWeeks,
-    ].sort(
-      (a, b) =>
-        parseDate(a) -
-        parseDate(b)
-    );
-
-    /* =====================================================
-     * RESULTS
-     * =================================================== */
 
     const entriesByWeek:
       Record<string, WeeklyArtistEntry[]> = {};
 
-    /* =====================================================
-     * ARTIST CHART CAREER HISTORY
-     * =================================================== */
-
     const artistChartHistory:
-      Record<
-        string,
-        {
-          peak: number;
-          weeks: number;
-          weeksAtNumberOne: number;
-          chartHistory: Array<{
-            week: string;
-            rank: number;
-          }>;
-        }
-      > = {};
+      Record<string, ArtistChartHistory> = {};
 
     /* =====================================================
      * BUILD EVERY WEEK
      * =================================================== */
 
-    for (const currentWeek of chronologicalWeeks) {
+    for (
+      const currentWeek of chronologicalWeeks
+    ) {
       const useNewScoring =
         usesNewMethodology(currentWeek);
 
-      const weeklyArtistData:
-        Array<{
-          artist: string;
-          songs: Hot100Row[];
-          albums: AlbumEntry[];
-          rawHot100Score: number;
-          rawAlbumsScore: number;
-          bestHot100Rank: number;
-          bestAlbumRank: number;
-        }> = [];
+      const chartLimit =
+        getArtistChartLimit(currentWeek);
+
+      const artistRows:
+        ArtistScoreRow[] = [];
 
       /* ===================================================
-       * COLLECT ACTIVE ARTISTS AND THEIR ENTRIES
+       * COLLECT ELIGIBLE ARTISTS
        * ================================================= */
 
-      for (const key of Object.keys(artistHistory)) {
+      for (
+        const key of Object.keys(artistHistory)
+      ) {
+        /*
+         * EXCLUDE SOUNDTRACK
+         *
+         * Applies to the entire Artist Chart history.
+         * Does not remove albums from Top Records.
+         * Does not affect other credited artists.
+         */
+
+        if (isExcludedArtist(key)) {
+          continue;
+        }
+
         const data =
           artistHistory[key][currentWeek];
 
         if (!data) {
           continue;
         }
+
+        /* Best individual song position */
 
         const bestHot100Rank =
           data.songs.length > 0
@@ -1306,6 +1245,8 @@ export async function fetchWeeklyArtistData(
               )
             : Number.POSITIVE_INFINITY;
 
+        /* Best individual album position */
+
         const bestAlbumRank =
           data.albums.length > 0
             ? Math.min(
@@ -1315,261 +1256,222 @@ export async function fetchWeeklyArtistData(
               )
             : Number.POSITIVE_INFINITY;
 
-        weeklyArtistData.push({
+        /* Raw Hot 100 points */
+
+        const rawHot100Score =
+          data.songs.reduce(
+            (sum, song) =>
+              sum + song.points,
+            0
+          );
+
+        /* Weighted album points */
+
+        const rawAlbumsScore =
+          calculateWeightedAlbumScore(
+            data.albums
+          );
+
+        /* Number one bonuses */
+
+        const hasNumberOneSong =
+          data.songs.some(
+            (song) => song.rank === 1
+          );
+
+        const hasNumberOneAlbum =
+          data.albums.some(
+            (album) => album.rank === 1
+          );
+
+        const songNo1Bonus =
+          useNewScoring && hasNumberOneSong
+            ? NUMBER_ONE_SONG_BONUS
+            : 0;
+
+        const albumNo1Bonus =
+          useNewScoring && hasNumberOneAlbum
+            ? NUMBER_ONE_ALBUM_BONUS
+            : 0;
+
+        let finalScore = 0;
+
+        /* =================================================
+         * NEW SCORING METHODOLOGY
+         *
+         * Effective November 5, 2026
+         *
+         * Raw Hot 100 points
+         * + Weighted album points
+         * + Number one bonuses
+         * =============================================== */
+
+        if (useNewScoring) {
+          const numberOneBonus =
+            calculateNumberOneBonus(
+              data.songs,
+              data.albums
+            );
+
+          finalScore =
+            rawHot100Score +
+            rawAlbumsScore +
+            numberOneBonus;
+        } else {
+          /* ===============================================
+           * ORIGINAL SCORING METHODOLOGY
+           * ============================================= */
+
+          const albumPoints =
+            data.albums.reduce(
+              (sum, album) =>
+                sum + album.units / 100 / 2,
+              0
+            );
+
+          finalScore =
+            rawHot100Score + albumPoints;
+        }
+
+        artistRows.push({
           artist: data.artist,
+          points: finalScore,
           songs: data.songs,
           albums: data.albums,
 
-          rawHot100Score:
-            data.songs.reduce(
-              (sum, song) =>
-                sum + song.points,
-              0
-            ),
-
-          rawAlbumsScore:
-            calculateWeightedAlbumScore(
-              data.albums
-            ),
+          rawHot100Score,
+          rawAlbumsScore,
 
           bestHot100Rank,
           bestAlbumRank,
+
+          songNo1Bonus,
+          albumNo1Bonus,
         });
       }
 
       /* ===================================================
-       * CALCULATE ARTIST SCORES
+       * RANKING AND TIEBREAKERS
        *
-       * BEFORE NOVEMBER 12, 2026:
-       * Original methodology:
-       * Hot 100 points + album units / 100 / 2
-       *
-       * NOVEMBER 12, 2026 ONWARD:
-       * Raw Hot 100 points + weighted album points
-       * + applicable #1 bonuses.
+       * 1. Highest combined score
+       * 2. Highest-charting Hot 100 song
+       * 3. Highest-charting album under new methodology
        * ================================================= */
 
-      let artistRows:
-        Array<{
-          artist: string;
-          points: number;
-          songs: Hot100Row[];
-          albums: AlbumEntry[];
-          bestHot100Rank: number;
-          bestAlbumRank: number;
-        }>;
-
-      if (useNewScoring) {
-        /* ===============================================
-         * NEW METHODOLOGY
-         * ============================================= */
-
-        artistRows =
-          weeklyArtistData.map(
-            (artist) => {
-              const numberOneBonus =
-                calculateNumberOneBonus(
-                  artist.songs,
-                  artist.albums
-                );
-
-              const finalScore =
-                artist.rawHot100Score +
-                artist.rawAlbumsScore +
-                numberOneBonus;
-
-              return {
-                artist: artist.artist,
-                points: finalScore,
-                songs: artist.songs,
-                albums: artist.albums,
-                bestHot100Rank:
-                  artist.bestHot100Rank,
-                bestAlbumRank:
-                  artist.bestAlbumRank,
-              };
-            }
-          );
-      } else {
-        /* ===============================================
-         * ORIGINAL METHODOLOGY
-         *
-         * This preserves historical scoring.
-         * ============================================= */
-
-        artistRows =
-          weeklyArtistData.map(
-            (artist) => {
-              const hot100Points =
-                artist.songs.reduce(
-                  (sum, song) =>
-                    sum + song.points,
-                  0
-                );
-
-              const albumPoints =
-                artist.albums.reduce(
-                  (sum, album) =>
-                    sum +
-                    album.units / 100 / 2,
-                  0
-                );
-
-              return {
-                artist: artist.artist,
-
-                points:
-                  hot100Points +
-                  albumPoints,
-
-                songs: artist.songs,
-                albums: artist.albums,
-
-                bestHot100Rank:
-                  artist.bestHot100Rank,
-
-                bestAlbumRank:
-                  artist.bestAlbumRank,
-              };
-            }
-          );
-      }
-
-      /* ===================================================
-       * SORT ARTISTS
-       *
-       * Primary:
-       *     Artist Chart score
-       *
-       * Tiebreaker:
-       *     Best Hot 100 rank
-       *
-       * New methodology only:
-       *     Best album rank as second tiebreaker
-       * ================================================= */
-
-      artistRows.sort(
-        (a, b) => {
-          if (
-            Math.abs(
-              b.points - a.points
-            ) > 0.000001
-          ) {
-            return (
-              b.points -
-              a.points
-            );
-          }
-
-          if (
-            a.bestHot100Rank !==
-            b.bestHot100Rank
-          ) {
-            return (
-              a.bestHot100Rank -
-              b.bestHot100Rank
-            );
-          }
-
-          if (useNewScoring) {
-            return (
-              a.bestAlbumRank -
-              b.bestAlbumRank
-            );
-          }
-
-          return 0;
+      artistRows.sort((a, b) => {
+        if (
+          Math.abs(
+            b.points - a.points
+          ) > 0.000001
+        ) {
+          return b.points - a.points;
         }
-      );
+
+        if (
+          a.bestHot100Rank !==
+          b.bestHot100Rank
+        ) {
+          return (
+            a.bestHot100Rank -
+            b.bestHot100Rank
+          );
+        }
+
+        if (useNewScoring) {
+          return (
+            a.bestAlbumRank -
+            b.bestAlbumRank
+          );
+        }
+
+        return 0;
+      });
 
       /* ===================================================
-       * NOVEMBER 12 DIAGNOSTIC
+       * APPLY HISTORICAL CHART SIZE
        *
-       * Shows the Top 50 for the selected week.
+       * Through August 18, 2022: Top 20
+       * August 25, 2022 onward: Top 50
+       *
+       * Soundtrack has already been excluded.
+       * ================================================= */
+
+      const topArtists =
+        artistRows.slice(0, chartLimit);
+
+      /* ===================================================
+       * ARTIST POINTS BREAKDOWN
+       *
+       * Displays the complete scoring table
+       * in the terminal for the selected week.
        * ================================================= */
 
       if (
         useNewScoring &&
         currentWeek === week
       ) {
-        const debugRows = artistRows
-          .slice(0, 50)
-          .map((artistRow, index) => {
-            const sourceIndex =
-              weeklyArtistData.findIndex(
-                (artist) =>
-                  normalize(artist.artist) ===
-                  normalize(artistRow.artist)
-              );
+        const debugRows = topArtists.map(
+          (artistRow, index) => ({
+            Rank: index + 1,
 
-            const source =
-              weeklyArtistData[sourceIndex];
+            Artist: artistRow.artist,
 
-            if (!source) return null;
+            Hot100Songs:
+              artistRow.songs.length,
 
-            const hasNumberOneSong =
-              source.songs.some(
-                (song) => song.rank === 1
-              );
+            Hot100RawPoints:
+              artistRow.rawHot100Score,
 
-            const hasNumberOneAlbum =
-              source.albums.some(
-                (album) => album.rank === 1
-              );
+            Hot100Score: Number(
+              artistRow.rawHot100Score
+                .toFixed(2)
+            ),
 
-            return {
-              Rank: index + 1,
-              Artist: artistRow.artist,
+            Albums:
+              artistRow.albums.length,
 
-              Hot100Songs: source.songs.length,
+            AlbumUnits:
+              artistRow.albums.reduce(
+                (sum, album) =>
+                  sum + album.units,
+                0
+              ),
 
-              Hot100RawPoints:
-                source.rawHot100Score,
+            AlbumScore: Number(
+              artistRow.rawAlbumsScore
+                .toFixed(2)
+            ),
 
-              Hot100Score:
-                Number(
-                  source.rawHot100Score.toFixed(2)
-                ),
+            SongNo1Bonus:
+              artistRow.songNo1Bonus,
 
-              Albums: source.albums.length,
+            AlbumNo1Bonus:
+              artistRow.albumNo1Bonus,
 
-              AlbumUnits:
-                source.albums.reduce(
-                  (sum, album) => sum + album.units,
-                  0
-                ),
-
-              AlbumScore:
-                Number(
-                  source.rawAlbumsScore.toFixed(2)
-                ),
-
-              SongNo1Bonus:
-                hasNumberOneSong ? 50 : 0,
-
-              AlbumNo1Bonus:
-                hasNumberOneAlbum ? 50 : 0,
-
-              Total:
-                Number(artistRow.points.toFixed(2)),
-            };
+            Total: Number(
+              artistRow.points.toFixed(2)
+            ),
           })
-          .filter(Boolean);
+        );
 
-        console.log('\n========================================');
-        console.log(`ARTIST POINTS BREAKDOWN: ${currentWeek}`);
-        console.log('NEW RAW HOT 100 + WEIGHTED ALBUM SYSTEM');
-        console.log('========================================');
+        console.log(
+          '\n========================================'
+        );
+
+        console.log(
+          `ARTIST POINTS BREAKDOWN: ${currentWeek}`
+        );
+
+        console.log(
+          'NEW RAW HOT 100 + WEIGHTED ALBUM SYSTEM'
+        );
+
+        console.log(
+          '========================================'
+        );
 
         console.table(debugRows);
       }
-
-      /* ===================================================
-       * TOP 20
-       * ================================================= */
-
-      const top20 =
-        artistRows.slice(0, 20);
 
       /* ===================================================
        * PREVIOUS WEEK
@@ -1587,14 +1489,16 @@ export async function fetchWeeklyArtistData(
 
       const previousEntries =
         previousWeek
-          ? entriesByWeek[previousWeek] ?? []
+          ? entriesByWeek[
+              previousWeek
+            ] ?? []
           : [];
 
       /* ===================================================
        * CHECK WHETHER POINTS ARE COMPARABLE
        *
-       * Do not compare old raw points against the new
-       * scoring system during the transition week.
+       * Avoid comparing the original scoring system
+       * against the new system during transition.
        * ================================================= */
 
       const canComparePreviousPoints =
@@ -1605,16 +1509,19 @@ export async function fetchWeeklyArtistData(
         );
 
       /* ===================================================
-       * CREATE WEEKLY ENTRIES
+       * CREATE OFFICIAL WEEKLY ENTRIES
        * ================================================= */
 
-      const currentEntries =
-        top20.map(
+      const currentEntries:
+        WeeklyArtistEntry[] = topArtists.map(
           (artistRow, index) => {
             const rank = index + 1;
 
-            const key =
-              normalize(artistRow.artist);
+            const key = normalize(
+              artistRow.artist
+            );
+
+            /* Previous week's entry */
 
             const previousEntry =
               previousEntries.find(
@@ -1673,7 +1580,7 @@ export async function fetchWeeklyArtistData(
               },
             ];
 
-            /* Save updated history */
+            /* Update artist history */
 
             artistChartHistory[key] = {
               peak,
@@ -1682,12 +1589,12 @@ export async function fetchWeeklyArtistData(
               chartHistory,
             };
 
-            /* Official artist information */
+            /* Official artist name and artwork */
 
             const officialArtist =
               officialArtistMap.get(key);
 
-            /* Movement */
+            /* Movement indicator */
 
             const movementIcon =
               getMovementIcon(
@@ -1696,12 +1603,14 @@ export async function fetchWeeklyArtistData(
                 hadPriorAppearance
               );
 
-            /* Blue bullet */
+            /* Comparable previous entry */
 
             const comparablePreviousEntry =
               canComparePreviousPoints
                 ? previousEntry
                 : undefined;
+
+            /* Bullet indicator */
 
             const showBullet =
               getShowBullet(
@@ -1709,6 +1618,8 @@ export async function fetchWeeklyArtistData(
                 artistRow.points,
                 comparablePreviousEntry
               );
+
+            /* Final weekly entry */
 
             return {
               week: currentWeek,
@@ -1731,19 +1642,16 @@ export async function fetchWeeklyArtistData(
 
               movementIcon,
 
-              arrow:
-                getArrow(
-                  rank,
-                  lastWeekRank
-                ),
+              arrow: getArrow(
+                rank,
+                lastWeekRank
+              ),
 
               showBullet,
 
-              peakPosition:
-                peak,
+              peakPosition: peak,
 
-              weeksOnChart:
-                weeks,
+              weeksOnChart: weeks,
 
               songsOnChart:
                 artistRow.songs.length,
@@ -1752,6 +1660,8 @@ export async function fetchWeeklyArtistData(
             };
           }
         );
+
+      /* Save completed weekly chart */
 
       entriesByWeek[currentWeek] =
         currentEntries;
@@ -1768,9 +1678,17 @@ export async function fetchWeeklyArtistData(
       `[weeklyArtistData] Selected week entries: ${selectedEntries.length}`
     );
 
-    if (
-      selectedEntries.length === 0
-    ) {
+    console.log(
+      `[weeklyArtistData] Chart limit: ${getArtistChartLimit(week)}`
+    );
+
+    console.log(
+      `[weeklyArtistData] Excluded artists: ${
+        Array.from(EXCLUDED_ARTISTS).join(', ')
+      }`
+    );
+
+    if (selectedEntries.length === 0) {
       throw new Error(
         `Artist chart calculation completed, but no artists were available for ${week}.`
       );
@@ -1785,7 +1703,7 @@ export async function fetchWeeklyArtistData(
     );
 
     /* =====================================================
-     * RETURN
+     * RETURN WEEKLY ARTIST CHART
      * =================================================== */
 
     return {
