@@ -1,7 +1,13 @@
-
 'use client';
 
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+
 import Papa from 'papaparse';
 
 import ChartSection from '@/components/ChartSection';
@@ -22,6 +28,10 @@ import {
 import { fetchWeeklyArtistData } from '@/lib/weeklyArtistData';
 
 import type { ChartEntry } from '@/types';
+
+/* =========================================================
+   CONSTANTS AND TYPES
+========================================================= */
 
 const ARTISTS_CSV_URL =
   'https://docs.google.com/spreadsheets/d/e/2PACX-1vTo4WYmWMqXuJnp9n_CguacvkVIVBXvjs69acvAHAEWtqSfOqyf2N5w5vRiohp6y9I5WJpM5XzWrUlF/pub?gid=397544544&single=true&output=csv';
@@ -162,7 +172,8 @@ function HistoryDropdown({
                   : ''
               }`}
               style={{
-                fontFamily: "'Crystal Ultra Condensed Bold', sans-serif",
+                fontFamily:
+                  "'Crystal Ultra Condensed Bold', sans-serif",
                 fontSize: 'clamp(1.05rem, 1.7vw, 1.4rem)',
                 fontWeight: 700,
                 letterSpacing: '0.04em',
@@ -234,7 +245,8 @@ function SongsOfTheSummerCarousel({
         <h2
           className="text-white"
           style={{
-            fontFamily: "'Crystal Ultra Condensed Bold', sans-serif",
+            fontFamily:
+              "'Crystal Ultra Condensed Bold', sans-serif",
             fontSize: 'clamp(1.7rem, 3.5vw, 3rem)',
             fontWeight: 700,
             letterSpacing: '0.045em',
@@ -347,6 +359,674 @@ function SongsOfTheSummerCarousel({
   );
 }
 
+/* =========================================================
+   BEYOND THE CHARTS — COLLECTIONS
+
+   ADD FUTURE SPECIAL FEATURES HERE
+========================================================= */
+
+const collections = [
+  {
+    title: 'Inside the Hot 100',
+    href: '/chart-beat/inside-the-hot-100.html',
+    summary: '17 years. 886 weekly charts. 15 stories.',
+    theme: 'blue',
+
+    art: [
+      '/chart-beat/inside-the-hot-100-images/Elio-01-runners-up-1.png',
+      '/chart-beat/inside-the-hot-100-images/Elio-07-birds-3.png',
+      '/chart-beat/inside-the-hot-100-images/Elio-03-chart-battles-2.png',
+    ],
+  },
+
+  {
+    title: 'Inside the GOAT',
+    href: '/chart-beat/inside-the-goat.html',
+    summary: '3,429 entries. 677 million points. 10 stories.',
+    theme: 'black',
+
+    art: [
+      '/chart-beat/inside-the-goat-images/Elio-GOAT-01-summit-1.png',
+      '/chart-beat/inside-the-goat-images/Elio-GOAT-10-before-billie-3.png',
+      '/chart-beat/inside-the-goat-images/Elio-GOAT-08-bubble-2.png',
+    ],
+  },
+];
+
+/* =========================================================
+   BEYOND THE CHARTS — CAROUSEL
+========================================================= */
+
+function BeyondTheCharts() {
+  const [index, setIndex] = useState(0);
+
+  const [paused, setPaused] = useState(false);
+  const [hover, setHover] = useState(false);
+  const [reduced, setReduced] = useState(false);
+
+  const touchStart = useRef<{
+    x: number;
+    y: number;
+  } | null>(null);
+
+  const suppressClick = useRef(false);
+
+  const current = collections[index];
+
+  /* REDUCED MOTION */
+
+  useEffect(() => {
+    const media = window.matchMedia(
+      '(prefers-reduced-motion: reduce)',
+    );
+
+    const sync = () => {
+      setReduced(media.matches);
+    };
+
+    sync();
+
+    media.addEventListener('change', sync);
+
+    return () => {
+      media.removeEventListener('change', sync);
+    };
+  }, []);
+
+  /* AUTOMATIC ROTATION EVERY 8 SECONDS */
+
+  useEffect(() => {
+    if (
+      paused ||
+      hover ||
+      reduced ||
+      collections.length <= 1
+    ) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        setIndex((currentIndex) =>
+          (currentIndex + 1) % collections.length,
+        );
+      }
+    }, 8000);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [paused, hover, reduced]);
+
+  /* MANUAL NAVIGATION */
+
+  function selectCollection(nextIndex: number) {
+    setPaused(true);
+
+    setIndex(
+      (nextIndex + collections.length) %
+        collections.length,
+    );
+  }
+
+  return (
+    <section
+      className="elio-special"
+      data-theme={current.theme}
+      aria-labelledby="elio-special-label"
+      aria-roledescription="carousel"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') {
+          setHover(true);
+        }
+      }}
+      onPointerLeave={() => {
+        setHover(false);
+      }}
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible')) {
+          setPaused(true);
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault();
+          selectCollection(index - 1);
+        }
+
+        if (event.key === 'ArrowRight') {
+          event.preventDefault();
+          selectCollection(index + 1);
+        }
+      }}
+    >
+      {/* SECTION HEADER */}
+
+      <div className="es-controls">
+        <h2 id="elio-special-label">
+          BEYOND THE CHARTS
+        </h2>
+
+        <div className="es-arrows">
+          {/* PAUSE / PLAY */}
+
+          {!reduced && collections.length > 1 && (
+            <button
+              type="button"
+              aria-label={
+                paused
+                  ? 'Resume rotation'
+                  : 'Pause rotation'
+              }
+              onClick={() => {
+                setPaused((value) => !value);
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  d={
+                    paused
+                      ? 'M6 3L21 12L6 21Z'
+                      : 'M5 4H10V20H5ZM14 4H19V20H14Z'
+                  }
+                />
+              </svg>
+            </button>
+          )}
+
+          {/* PREVIOUS */}
+
+          <button
+            type="button"
+            aria-label="Previous collection"
+            onClick={() => {
+              selectCollection(index - 1);
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="26"
+              height="26"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 18L9 12L15 6" />
+            </svg>
+          </button>
+
+          {/* NEXT */}
+
+          <button
+            type="button"
+            aria-label="Next collection"
+            onClick={() => {
+              selectCollection(index + 1);
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="26"
+              height="26"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 18L15 12L9 6" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      {/* CLICKABLE COLLECTION SELECTORS */}
+
+      <div className="es-picker">
+        {collections.map((item, itemIndex) => (
+          <button
+            key={item.href}
+            type="button"
+            aria-pressed={index === itemIndex}
+            onClick={() => {
+              selectCollection(itemIndex);
+            }}
+          >
+            {item.title}
+          </button>
+        ))}
+      </div>
+
+      {/* FEATURED ARTICLE */}
+
+      <a
+        href={current.href}
+        aria-label={`Explore ${current.title}`}
+        onTouchStart={(event) => {
+          suppressClick.current = false;
+
+          const touch = event.touches[0];
+
+          touchStart.current =
+            event.touches.length === 1
+              ? {
+                  x: touch.clientX,
+                  y: touch.clientY,
+                }
+              : null;
+        }}
+        onTouchCancel={() => {
+          touchStart.current = null;
+        }}
+        onTouchEnd={(event) => {
+          const from = touchStart.current;
+
+          touchStart.current = null;
+
+          if (!from || !event.changedTouches.length) {
+            return;
+          }
+
+          const touch = event.changedTouches[0];
+
+          const dx = touch.clientX - from.x;
+          const dy = touch.clientY - from.y;
+
+          if (
+            Math.abs(dx) > 45 &&
+            Math.abs(dx) > Math.abs(dy)
+          ) {
+            suppressClick.current = true;
+
+            selectCollection(
+              index + (dx < 0 ? 1 : -1),
+            );
+          }
+        }}
+        onPointerDown={() => {
+          suppressClick.current = false;
+        }}
+        onClick={(event) => {
+          if (event.detail && suppressClick.current) {
+            event.preventDefault();
+          }
+        }}
+      >
+        <div
+          key={current.href}
+          className="es-body"
+          aria-live={paused || reduced ? 'polite' : 'off'}
+        >
+          {/* ARTICLE TEXT */}
+
+          <div className="es-copy">
+            <h3>
+              {current.title.toUpperCase()}
+            </h3>
+
+            <p>
+              {current.summary}
+            </p>
+
+            <span className="es-button">
+              Explore the collection
+
+              <span aria-hidden="true">
+                ↗
+              </span>
+            </span>
+          </div>
+
+          {/* ARTICLE GRAPHICS */}
+
+          <div
+            className="es-art"
+            aria-hidden="true"
+          >
+            {current.art.map((src, artIndex) => (
+              <span
+                key={artIndex}
+                style={{
+                  backgroundImage: `url("${src}")`,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      </a>
+
+      {/* BEYOND THE CHARTS STYLING */}
+
+      <style>{`
+        .elio-special {
+          container-type: inline-size;
+          position: relative;
+          width: 100%;
+          overflow: hidden;
+          background: #0050FF;
+          color: white;
+          font-family:
+            var(--font-crystal-book),
+            system-ui,
+            sans-serif;
+        }
+
+        .elio-special[data-theme="blue"] {
+          background: #0050FF;
+        }
+
+        .elio-special[data-theme="black"] {
+          background: #080808;
+        }
+
+        .elio-special .es-controls {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          flex-wrap: wrap;
+          gap: 10px;
+          margin: 0 clamp(18px, 3cqw, 38px);
+          padding: 18px 0 12px;
+          border-bottom: 1px solid rgba(255,255,255,0.45);
+        }
+
+        .elio-special h2 {
+          font-family:
+            'Crystal Ultra Condensed Bold',
+            sans-serif;
+          font-size: clamp(1.7rem, 3.5vw, 3rem);
+          font-weight: 700;
+          letter-spacing: 0.045em;
+          line-height: 1;
+          margin: 0;
+          padding: 0;
+          color: white;
+        }
+
+        .elio-special .es-arrows {
+          display: flex;
+          align-items: center;
+          flex-shrink: 0;
+          gap: 2px;
+        }
+
+        .elio-special button {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          min-height: 42px;
+          padding: 0;
+          border: none;
+          background: none;
+          color: white;
+          cursor: pointer;
+        }
+
+        .elio-special button:focus-visible {
+          outline: 2px solid white;
+          outline-offset: 2px;
+        }
+
+        .elio-special .es-arrows button {
+          width: 40px;
+          transition: background-color 200ms ease;
+        }
+
+        .elio-special .es-arrows button:hover {
+          background: rgba(255,255,255,0.13);
+        }
+
+        .elio-special .es-picker {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 20px;
+          margin: 0 clamp(18px, 3cqw, 38px);
+          padding-top: 6px;
+        }
+
+        .elio-special .es-picker button {
+          font-family:
+            var(--font-crystal-extrabold),
+            system-ui,
+            sans-serif;
+          font-weight: 800;
+          font-size: 15px;
+          letter-spacing: -0.025em;
+          opacity: 0.65;
+          border-bottom: 3px solid transparent;
+          transition:
+            opacity 200ms ease,
+            border-color 200ms ease;
+        }
+
+        .elio-special .es-picker button:hover {
+          opacity: 1;
+        }
+
+        .elio-special .es-picker button[aria-pressed="true"] {
+          opacity: 1;
+          border-bottom-color: white;
+        }
+
+        .elio-special a {
+          display: block;
+          padding: 0 clamp(18px, 3cqw, 38px)
+            clamp(20px, 3cqw, 38px);
+          color: inherit;
+          text-decoration: none;
+          overflow: hidden;
+          touch-action: pan-y pinch-zoom;
+        }
+
+        .elio-special a:focus-visible {
+          outline: 3px solid white;
+          outline-offset: -7px;
+        }
+
+        .elio-special .es-body {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding: 3cqw 0 1cqw;
+        }
+
+        .elio-special .es-copy {
+          width: 52%;
+        }
+
+        .elio-special .es-copy h3 {
+          font-family:
+            'Crystal Ultra Condensed Bold',
+            sans-serif;
+          font-size: 8cqw;
+          font-weight: 700;
+          letter-spacing: 0.01em;
+          line-height: 0.95;
+          margin: 0;
+          color: white;
+          text-wrap: balance;
+        }
+
+        .elio-special .es-copy p {
+          font-family:
+            var(--font-crystal-book),
+            system-ui,
+            sans-serif;
+          margin: 16px 0 26px;
+          font-size: clamp(16px, 1.95cqw, 25px);
+          line-height: 1.35;
+          color: white;
+        }
+
+        .elio-special .es-button {
+          display: inline-flex;
+          align-items: center;
+          gap: 16px;
+          padding: 12px 17px;
+          background: white;
+          color: #0050FF;
+          font-family:
+            var(--font-crystal-extrabold),
+            system-ui,
+            sans-serif;
+          font-weight: 800;
+          font-size: 15px;
+          line-height: 1.2;
+          transition:
+            background-color 200ms ease,
+            color 200ms ease;
+        }
+
+        .elio-special .es-button span {
+          font-size: 21px;
+          line-height: 1;
+        }
+
+        .elio-special a:hover .es-button {
+          background: black;
+          color: white;
+        }
+
+        .elio-special[data-theme="black"] a:hover .es-button {
+          background: #0050FF;
+          color: white;
+        }
+
+        .elio-special .es-art {
+          width: 46%;
+          position: relative;
+          aspect-ratio: 1.58;
+        }
+
+        .elio-special .es-art span {
+          position: absolute;
+          width: 41%;
+          aspect-ratio: 4 / 5;
+          top: 12%;
+          background-size: cover;
+          background-position: center;
+          background-repeat: no-repeat;
+          box-shadow: 0 8px 18px rgba(0,0,0,0.30);
+          outline: 1px solid rgba(255,255,255,0.38);
+        }
+
+        .elio-special .es-art span:nth-child(1) {
+          left: 5%;
+          transform: rotate(-10deg);
+        }
+
+        .elio-special .es-art span:nth-child(2) {
+          right: 5%;
+          transform: rotate(10deg);
+        }
+
+        .elio-special .es-art span:nth-child(3) {
+          left: 29.5%;
+          top: 3%;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+          .elio-special {
+            transition: background-color 350ms ease;
+          }
+
+          .elio-special .es-body {
+            animation: elioSpecialEnter 350ms ease both;
+          }
+
+          .elio-special .es-art span {
+            transition: transform 350ms ease;
+          }
+
+          .elio-special a:hover .es-art span:nth-child(1) {
+            transform: rotate(-13deg) translateX(-4%);
+          }
+
+          .elio-special a:hover .es-art span:nth-child(2) {
+            transform: rotate(13deg) translateX(4%);
+          }
+
+          .elio-special a:hover .es-art span:nth-child(3) {
+            transform: translateY(-4%);
+          }
+        }
+
+        @keyframes elioSpecialEnter {
+          from {
+            opacity: 0;
+            transform: translateY(8px);
+          }
+
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        @container (max-width: 680px) {
+          .elio-special .es-controls {
+            gap: 5px;
+          }
+
+          .elio-special h2 {
+            font-size: clamp(20px, 5.6cqw, 27px);
+          }
+
+          .elio-special .es-arrows button {
+            width: 34px;
+          }
+
+          .elio-special .es-picker {
+            gap: 18px;
+          }
+
+          .elio-special .es-picker button {
+            font-size: 14px;
+          }
+
+          .elio-special .es-body {
+            flex-direction: column-reverse;
+            text-align: center;
+            gap: 22px;
+            padding: 22px 0 10px;
+          }
+
+          .elio-special .es-art {
+            width: min(98%, 380px);
+          }
+
+          .elio-special .es-copy {
+            width: 100%;
+          }
+
+          .elio-special .es-copy h3 {
+            font-size: clamp(36px, 11cqw, 58px);
+          }
+
+          .elio-special .es-copy p {
+            margin: 12px 0 20px;
+          }
+        }
+      `}</style>
+    </section>
+  );
+}
+
+/* =========================================================
+   HOMEPAGE
+========================================================= */
+
 export default function HomePage() {
   const [charts, setCharts] = useState<ChartData[]>([]);
   const [artists, setArtists] = useState<string[]>([]);
@@ -359,7 +1039,9 @@ export default function HomePage() {
   ========================================================= */
 
   const [topRecords, setTopRecords] = useState<ChartEntry[]>([]);
-  const [topRecordsLoading, setTopRecordsLoading] = useState(true);
+
+  const [topRecordsLoading, setTopRecordsLoading] =
+    useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -404,7 +1086,9 @@ export default function HomePage() {
   ========================================================= */
 
   const [activeGoatIndex, setActiveGoatIndex] = useState(0);
-  const [goatTransitionKey, setGoatTransitionKey] = useState(0);
+
+  const [goatTransitionKey, setGoatTransitionKey] =
+    useState(0);
 
   /* =========================================================
      WEEKLY HOT 100 DATA
@@ -537,7 +1221,9 @@ export default function HomePage() {
               return '';
             }
 
-            return String(year < 50 ? 2000 + year : 1900 + year);
+            return String(
+              year < 50 ? 2000 + year : 1900 + year,
+            );
           })
           .filter(Boolean),
       ),
@@ -545,7 +1231,10 @@ export default function HomePage() {
   }, [weeklyHot100Data]);
 
   const [historyYear, setHistoryYear] = useState('');
-  const [historyPosition, setHistoryPosition] = useState('1');
+
+  const [historyPosition, setHistoryPosition] =
+    useState('1');
+
   const [historyWeek, setHistoryWeek] = useState('');
 
   const getHistoricalWeek = (year: string) => {
@@ -562,8 +1251,8 @@ export default function HomePage() {
     const currentMonth = Number(currentParts[0]);
     const currentDay = Number(currentParts[1]);
 
-    const matchingWeeks = weeklyHot100Data.availableWeeks.filter(
-      (week) => {
+    const matchingWeeks =
+      weeklyHot100Data.availableWeeks.filter((week) => {
         const parts = week.split('/');
 
         if (parts.length !== 3) {
@@ -571,26 +1260,33 @@ export default function HomePage() {
         }
 
         const weekYear = Number(parts[2]);
-        const fullYear = weekYear < 50 ? 2000 + weekYear : 1900 + weekYear;
+
+        const fullYear =
+          weekYear < 50
+            ? 2000 + weekYear
+            : 1900 + weekYear;
 
         return String(fullYear) === year;
-      },
-    );
+      });
 
     if (matchingWeeks.length === 0) {
       return '';
     }
 
     let closestWeek = matchingWeeks[0];
+
     let closestDifference = Number.POSITIVE_INFINITY;
 
     for (const week of matchingWeeks) {
       const parts = week.split('/');
+
       const month = Number(parts[0]);
       const day = Number(parts[1]);
 
       const difference = Math.abs(
-        month * 31 + day - (currentMonth * 31 + currentDay),
+        month * 31 +
+          day -
+          (currentMonth * 31 + currentDay),
       );
 
       if (difference < closestDifference) {
@@ -607,7 +1303,9 @@ export default function HomePage() {
       return;
     }
 
-    const currentParts = weeklyHot100Data?.week?.split('/');
+    const currentParts =
+      weeklyHot100Data?.week?.split('/');
+
     const currentYear = currentParts?.[2];
 
     const fullCurrentYear = currentYear
@@ -618,9 +1316,10 @@ export default function HomePage() {
         )
       : '';
 
-    const initialYear = historyYears.includes(fullCurrentYear)
-      ? fullCurrentYear
-      : historyYears[0];
+    const initialYear =
+      historyYears.includes(fullCurrentYear)
+        ? fullCurrentYear
+        : historyYears[0];
 
     setHistoryYear(initialYear);
     setHistoryWeek(getHistoricalWeek(initialYear));
@@ -632,6 +1331,7 @@ export default function HomePage() {
     }
 
     const newWeek = getHistoricalWeek(historyYear);
+
     setHistoryWeek(newWeek);
   }, [historyYear]);
 
@@ -640,7 +1340,9 @@ export default function HomePage() {
       return [];
     }
 
-    return weeklyHot100Data.entriesByWeek[historyWeek] ?? [];
+    return (
+      weeklyHot100Data.entriesByWeek[historyWeek] ?? []
+    );
   }, [weeklyHot100Data, historyWeek]);
 
   useEffect(() => {
@@ -677,9 +1379,10 @@ export default function HomePage() {
           sheetSources.map(async (source) => {
             try {
               if (source.title === 'THE HOT 100') {
-                const weeklyData = await fetchWeeklyChartData(
-                  source.csvUrl,
-                );
+                const weeklyData =
+                  await fetchWeeklyChartData(
+                    source.csvUrl,
+                  );
 
                 setWeeklyHot100Data(weeklyData);
 
@@ -701,7 +1404,10 @@ export default function HomePage() {
                 entries,
               };
             } catch (error) {
-              console.error(`Failed to load ${source.title}:`, error);
+              console.error(
+                `Failed to load ${source.title}:`,
+                error,
+              );
 
               return {
                 title: source.title,
@@ -731,7 +1437,9 @@ export default function HomePage() {
         .map((title) =>
           charts.find((chart) => chart.title === title),
         )
-        .filter((chart): chart is ChartData => Boolean(chart)),
+        .filter(
+          (chart): chart is ChartData => Boolean(chart),
+        ),
     [charts],
   );
 
@@ -826,6 +1534,7 @@ export default function HomePage() {
         setArtists(artistList);
       } catch (error) {
         console.error('Failed to load artists:', error);
+
         setArtists([]);
       } finally {
         setArtistsLoading(false);
@@ -848,7 +1557,11 @@ export default function HomePage() {
 
         setWeeklyArtists(data);
       } catch (error) {
-        console.error('Failed to load weekly artist chart:', error);
+        console.error(
+          'Failed to load weekly artist chart:',
+          error,
+        );
+
         setWeeklyArtists(null);
       } finally {
         setWeeklyArtistsLoading(false);
@@ -885,13 +1598,15 @@ export default function HomePage() {
      TOP 3 ARTISTS OF THE WEEK
   ========================================================= */
 
-  const topArtists = weeklyArtists?.entries?.slice(0, 3) ?? [];
+  const topArtists =
+    weeklyArtists?.entries?.slice(0, 3) ?? [];
 
   return (
     <main className="min-h-screen bg-white text-black">
       <div>
         <div className="mx-auto max-w-[1360px] px-3 sm:px-6">
           <div className="grid grid-cols-1 items-stretch gap-0 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10">
+
             {/* TOP ARTISTS */}
 
             <aside className="hidden h-full lg:block">
@@ -908,23 +1623,28 @@ export default function HomePage() {
                   <div className="mt-7">
                     {weeklyArtistsLoading ? (
                       <div className="space-y-8">
-                        {Array.from({ length: 3 }).map((_, index) => (
-                          <div
-                            key={`artist-loading-${index}`}
-                            className="flex flex-col items-center"
-                          >
-                            <div className="aspect-square w-full max-w-[150px] animate-pulse bg-white/10" />
-                            <div className="mt-3 h-5 w-12 animate-pulse bg-white/10" />
-                            <div className="mt-2 h-4 w-[80%] animate-pulse bg-white/10" />
-                          </div>
-                        ))}
+                        {Array.from({ length: 3 }).map(
+                          (_, index) => (
+                            <div
+                              key={`artist-loading-${index}`}
+                              className="flex flex-col items-center"
+                            >
+                              <div className="aspect-square w-full max-w-[150px] animate-pulse bg-white/10" />
+
+                              <div className="mt-3 h-5 w-12 animate-pulse bg-white/10" />
+
+                              <div className="mt-2 h-4 w-[80%] animate-pulse bg-white/10" />
+                            </div>
+                          ),
+                        )}
                       </div>
                     ) : topArtists.length > 0 ? (
                       <div className="space-y-9">
                         {topArtists.map((entry, index) => {
-                          const fallbackImage = getFallbackArtistImage(
-                            entry.artist,
-                          );
+                          const fallbackImage =
+                            getFallbackArtistImage(
+                              entry.artist,
+                            );
 
                           const artistImage =
                             entry.artwork || fallbackImage;
@@ -945,10 +1665,15 @@ export default function HomePage() {
                                     alt={`${entry.artist} artist`}
                                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                                     onError={(event) => {
-                                      const image = event.currentTarget;
+                                      const image =
+                                        event.currentTarget;
 
-                                      if (image.src !== fallbackImage) {
-                                        image.src = fallbackImage;
+                                      if (
+                                        image.src !==
+                                        fallbackImage
+                                      ) {
+                                        image.src =
+                                          fallbackImage;
                                       }
                                     }}
                                   />
@@ -991,6 +1716,7 @@ export default function HomePage() {
             {/* RIGHT CONTENT */}
 
             <div className="min-w-0">
+
               {/* ELIO CHARTS TITLE */}
 
               <div className="pb-7 pt-6 sm:pb-10 sm:pt-9">
@@ -1009,36 +1735,52 @@ export default function HomePage() {
 
               {chartsLoading ? (
                 <div className="space-y-9 sm:space-y-12">
-                  {Array.from({ length: 3 }).map((_, sectionIndex) => (
-                    <section
-                      key={`chart-skeleton-section-${sectionIndex}`}
-                      className="space-y-4 sm:space-y-6"
-                    >
-                      <div className="h-[3rem] w-full animate-pulse bg-black/10 sm:h-[4.5rem]" />
+                  {Array.from({ length: 3 }).map(
+                    (_, sectionIndex) => (
+                      <section
+                        key={`chart-skeleton-section-${sectionIndex}`}
+                        className="space-y-4 sm:space-y-6"
+                      >
+                        <div className="h-[3rem] w-full animate-pulse bg-black/10 sm:h-[4.5rem]" />
 
-                      <div className="grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-5">
-                        {Array.from({ length: 5 }).map((_, index) => (
-                          <div
-                            key={`chart-skeleton-${sectionIndex}-${index}`}
-                            className={`min-w-0 ${index >= 3 ? 'hidden lg:block' : ''}`}
-                          >
-                            <div className="aspect-square w-full animate-pulse bg-black/10" />
+                        <div className="grid grid-cols-3 gap-2.5 sm:gap-4 lg:grid-cols-5">
+                          {Array.from({ length: 5 }).map(
+                            (_, index) => (
+                              <div
+                                key={`chart-skeleton-${sectionIndex}-${index}`}
+                                className={`min-w-0 ${
+                                  index >= 3
+                                    ? 'hidden lg:block'
+                                    : ''
+                                }`}
+                              >
+                                <div className="aspect-square w-full animate-pulse bg-black/10" />
 
-                            <div className="mt-2 space-y-1.5 sm:mt-3">
-                              <div className="h-3 w-[85%] animate-pulse bg-black/10 sm:h-4" />
-                              <div className="h-2.5 w-[65%] animate-pulse bg-black/5 sm:h-3" />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-                  ))}
+                                <div className="mt-2 space-y-1.5 sm:mt-3">
+                                  <div className="h-3 w-[85%] animate-pulse bg-black/10 sm:h-4" />
+
+                                  <div className="h-2.5 w-[65%] animate-pulse bg-black/5 sm:h-3" />
+                                </div>
+                              </div>
+                            ),
+                          )}
+                        </div>
+                      </section>
+                    ),
+                  )}
                 </div>
               ) : (
                 <div className="space-y-9 sm:space-y-12">
                   {charts.map((chart) => {
-                    if (GOAT_CHART_TITLES.includes(chart.title)) {
-                      if (chart.title !== 'Greatest of All-Time') {
+                    if (
+                      GOAT_CHART_TITLES.includes(
+                        chart.title,
+                      )
+                    ) {
+                      if (
+                        chart.title !==
+                        'Greatest of All-Time'
+                      ) {
                         return null;
                       }
 
@@ -1094,10 +1836,13 @@ export default function HomePage() {
                               <div className="w-[clamp(4rem,5vw,5rem)] shrink-0">
                                 <HistoryDropdown
                                   value={historyPosition}
-                                  options={historyEntries.map((entry) =>
-                                    String(entry.rank),
+                                  options={historyEntries.map(
+                                    (entry) =>
+                                      String(entry.rank),
                                   )}
-                                  onChange={setHistoryPosition}
+                                  onChange={
+                                    setHistoryPosition
+                                  }
                                   ariaLabel="Select chart position"
                                 />
                               </div>
@@ -1150,14 +1895,18 @@ export default function HomePage() {
                       <ChartSection
                         title="RECURRENT CHARTS"
                         href="/weekly/recurrent"
-                        entries={recurrentChartData.entries}
+                        entries={
+                          recurrentChartData.entries
+                        }
                       />
                     )}
 
                   {/* SONGS OF THE SUMMER */}
 
                   {summerSeasons.length > 0 && (
-                    <SongsOfTheSummerCarousel seasons={summerSeasons} />
+                    <SongsOfTheSummerCarousel
+                      seasons={summerSeasons}
+                    />
                   )}
 
                   {/* EVERY NO. 1 ARCHIVE */}
@@ -1170,7 +1919,8 @@ export default function HomePage() {
                           style={{
                             fontFamily:
                               "'Crystal Ultra Condensed Bold', sans-serif",
-                            fontSize: 'clamp(1.7rem, 3.5vw, 3rem)',
+                            fontSize:
+                              'clamp(1.7rem, 3.5vw, 3rem)',
                             fontWeight: 700,
                             letterSpacing: '0.045em',
                             lineHeight: 1,
@@ -1204,7 +1954,8 @@ export default function HomePage() {
                           const ordinal = song.ordinal;
 
                           const suffix =
-                            ordinal % 100 >= 11 && ordinal % 100 <= 13
+                            ordinal % 100 >= 11 &&
+                            ordinal % 100 <= 13
                               ? 'th'
                               : ordinal % 10 === 1
                                 ? 'st'
@@ -1251,11 +2002,17 @@ export default function HomePage() {
                     </section>
                   )}
 
-                  {/* CHART BEAT */}
+                  {/* CHART BEAT — THREE WEEKLY ARTICLES */}
 
                   {weeklyHot100Data && (
-                    <WeeklyHot100Articles weeklyData={weeklyHot100Data} />
+                    <WeeklyHot100Articles
+                      weeklyData={weeklyHot100Data}
+                    />
                   )}
+
+                  {/* BEYOND THE CHARTS — SPECIAL FEATURES */}
+
+                  <BeyondTheCharts />
                 </div>
               )}
 
