@@ -11,6 +11,7 @@ import {
 import Papa from 'papaparse';
 
 import ChartSection from '@/components/ChartSection';
+import ChartBirthday from '@/components/ChartBirthday';
 import WeeklyHot100Articles from '@/components/WeeklyHot100Articles';
 
 import {
@@ -90,102 +91,6 @@ function getFallbackArtistImage(artistName: string): string {
     '&color=ffffff' +
     '&bold=true' +
     '&format=png'
-  );
-}
-
-/* =========================================================
-   HISTORY DROPDOWN
-========================================================= */
-
-function HistoryDropdown({
-  value,
-  options,
-  onChange,
-  ariaLabel,
-}: {
-  value: string;
-  options: string[];
-  onChange: (value: string) => void;
-  ariaLabel: string;
-}) {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    const handleClickOutside = () => {
-      setOpen(false);
-    };
-
-    if (open) {
-      window.addEventListener('click', handleClickOutside);
-    }
-
-    return () => {
-      window.removeEventListener('click', handleClickOutside);
-    };
-  }, [open]);
-
-  return (
-    <div
-      className="relative w-full"
-      onClick={(event) => {
-        event.stopPropagation();
-      }}
-    >
-      <button
-        type="button"
-        aria-label={ariaLabel}
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        className="flex h-9 w-full items-center justify-center border border-[#0050FF] bg-black px-2 text-[#0050FF] outline-none sm:h-10 lg:h-11"
-        style={{
-          fontFamily: "'Crystal Ultra Condensed Bold', sans-serif",
-          fontSize: 'clamp(1.15rem, 2vw, 1.65rem)',
-          fontWeight: 700,
-          letterSpacing: '0.04em',
-          lineHeight: 1,
-        }}
-      >
-        <span>{value}</span>
-
-        <span
-          className={`ml-2 text-[0.7em] transition-transform duration-200 ${
-            open ? 'rotate-180' : ''
-          }`}
-        >
-          ▼
-        </span>
-      </button>
-
-      {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 max-h-56 w-full overflow-y-auto border border-[#0050FF] bg-black">
-          {options.map((option, index) => (
-            <button
-              key={option}
-              type="button"
-              onClick={() => {
-                onChange(option);
-                setOpen(false);
-              }}
-              className={`block w-full px-2 py-2 text-center text-[#0050FF] transition-colors hover:bg-[#0050FF] hover:text-white ${
-                index !== options.length - 1
-                  ? 'border-b border-[#0050FF]/40'
-                  : ''
-              }`}
-              style={{
-                fontFamily:
-                  "'Crystal Ultra Condensed Bold', sans-serif",
-                fontSize: 'clamp(1.05rem, 1.7vw, 1.4rem)',
-                fontWeight: 700,
-                letterSpacing: '0.04em',
-                lineHeight: 1,
-              }}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -470,6 +375,18 @@ function BeyondTheCharts() {
   }
 
   return (
+    <div className="mt-10 sm:mt-14">
+      <div className="es-masthead">
+        <div>
+          <h2 id="elio-special-label">Features</h2>
+          <p>Beyond the charts</p>
+        </div>
+        <a href="/features">View all
+          <svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M2 10h15m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.7" />
+          </svg>
+        </a>
+      </div>
     <section
       className="elio-special"
       data-theme={current.theme}
@@ -503,9 +420,19 @@ function BeyondTheCharts() {
       {/* SECTION HEADER */}
 
       <div className="es-controls">
-        <h2 id="elio-special-label">
-          BEYOND THE CHARTS
-        </h2>
+        <div className="es-picker">
+          {collections.map((item, itemIndex) => (
+            <button
+              key={item.href}
+              type="button"
+              aria-label={item.title}
+              aria-pressed={index === itemIndex}
+              onClick={() => selectCollection(itemIndex)}
+            >
+              {item.title.replace(/^Inside the /i, '')}
+            </button>
+          ))}
+        </div>
 
         <div className="es-arrows">
           {/* PAUSE / PLAY */}
@@ -588,23 +515,6 @@ function BeyondTheCharts() {
             </svg>
           </button>
         </div>
-      </div>
-
-      {/* CLICKABLE COLLECTION SELECTORS */}
-
-      <div className="es-picker">
-        {collections.map((item, itemIndex) => (
-          <button
-            key={item.href}
-            type="button"
-            aria-pressed={index === itemIndex}
-            onClick={() => {
-              selectCollection(itemIndex);
-            }}
-          >
-            {item.title}
-          </button>
-        ))}
       </div>
 
       {/* FEATURED ARTICLE */}
@@ -736,22 +646,48 @@ function BeyondTheCharts() {
           flex-wrap: wrap;
           gap: 10px;
           margin: 0 clamp(18px, 3cqw, 38px);
-          padding: 18px 0 12px;
+          padding: 6px 0 0;
           border-bottom: 1px solid rgba(255,255,255,0.45);
         }
 
-        .elio-special h2 {
-          font-family:
-            'Crystal Ultra Condensed Bold',
-            sans-serif;
-          font-size: clamp(1.7rem, 3.5vw, 3rem);
-          font-weight: 700;
-          letter-spacing: 0.045em;
+        .es-masthead {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 18px;
+          border-bottom: 1px solid currentColor;
+          padding-bottom: 9px;
+          color: #090909;
+          text-transform: uppercase;
+          font-family: var(--font-crystal-extrabold), sans-serif;
+        }
+        html.dark .es-masthead { color: white; }
+        .es-masthead h2 {
+          font: inherit;
+          font-size: clamp(18px, 2vw, 21px);
+          letter-spacing: -.03em;
           line-height: 1;
           margin: 0;
-          padding: 0;
-          color: white;
         }
+        .es-masthead p {
+          margin: 5px 0 0;
+          font: 10px/1.3 var(--font-crystal-book), sans-serif;
+          letter-spacing: .13em;
+          opacity: .68;
+        }
+        .es-masthead a {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          min-height: 44px;
+          color: inherit;
+          text-decoration: none;
+          font-size: 11px;
+          letter-spacing: .09em;
+        }
+        .es-masthead a svg { color: #0050ff; }
+        html.dark .es-masthead a svg { color: #85aeff; }
+        .es-masthead a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
         .elio-special .es-arrows {
           display: flex;
@@ -791,8 +727,8 @@ function BeyondTheCharts() {
           align-items: center;
           flex-wrap: wrap;
           gap: 20px;
-          margin: 0 clamp(18px, 3cqw, 38px);
-          padding-top: 6px;
+          margin: 0;
+          padding: 0;
         }
 
         .elio-special .es-picker button {
@@ -979,16 +915,14 @@ function BeyondTheCharts() {
             gap: 5px;
           }
 
-          .elio-special h2 {
-            font-size: clamp(20px, 5.6cqw, 27px);
-          }
+          .elio-special .es-controls { margin-inline: 12px; }
 
           .elio-special .es-arrows button {
             width: 34px;
           }
 
           .elio-special .es-picker {
-            gap: 18px;
+            gap: 12px;
           }
 
           .elio-special .es-picker button {
@@ -1020,6 +954,7 @@ function BeyondTheCharts() {
         }
       `}</style>
     </section>
+    </div>
   );
 }
 
@@ -1195,176 +1130,6 @@ export default function HomePage() {
 
   const [weeklyArtistsLoading, setWeeklyArtistsLoading] =
     useState(true);
-
-  /* =========================================================
-     THIS WEEK IN HISTORY
-  ========================================================= */
-
-  const historyYears = useMemo(() => {
-    if (!weeklyHot100Data) {
-      return [];
-    }
-
-    return Array.from(
-      new Set(
-        weeklyHot100Data.availableWeeks
-          .map((week) => {
-            const parts = week.split('/');
-
-            if (parts.length !== 3) {
-              return '';
-            }
-
-            const year = Number(parts[2]);
-
-            if (Number.isNaN(year)) {
-              return '';
-            }
-
-            return String(
-              year < 50 ? 2000 + year : 1900 + year,
-            );
-          })
-          .filter(Boolean),
-      ),
-    ).sort((a, b) => Number(b) - Number(a));
-  }, [weeklyHot100Data]);
-
-  const [historyYear, setHistoryYear] = useState('');
-
-  const [historyPosition, setHistoryPosition] =
-    useState('1');
-
-  const [historyWeek, setHistoryWeek] = useState('');
-
-  const getHistoricalWeek = (year: string) => {
-    if (!weeklyHot100Data || !year) {
-      return '';
-    }
-
-    const currentParts = weeklyHot100Data.week.split('/');
-
-    if (currentParts.length !== 3) {
-      return '';
-    }
-
-    const currentMonth = Number(currentParts[0]);
-    const currentDay = Number(currentParts[1]);
-
-    const matchingWeeks =
-      weeklyHot100Data.availableWeeks.filter((week) => {
-        const parts = week.split('/');
-
-        if (parts.length !== 3) {
-          return false;
-        }
-
-        const weekYear = Number(parts[2]);
-
-        const fullYear =
-          weekYear < 50
-            ? 2000 + weekYear
-            : 1900 + weekYear;
-
-        return String(fullYear) === year;
-      });
-
-    if (matchingWeeks.length === 0) {
-      return '';
-    }
-
-    let closestWeek = matchingWeeks[0];
-
-    let closestDifference = Number.POSITIVE_INFINITY;
-
-    for (const week of matchingWeeks) {
-      const parts = week.split('/');
-
-      const month = Number(parts[0]);
-      const day = Number(parts[1]);
-
-      const difference = Math.abs(
-        month * 31 +
-          day -
-          (currentMonth * 31 + currentDay),
-      );
-
-      if (difference < closestDifference) {
-        closestDifference = difference;
-        closestWeek = week;
-      }
-    }
-
-    return closestWeek;
-  };
-
-  useEffect(() => {
-    if (historyYears.length === 0 || historyYear) {
-      return;
-    }
-
-    const currentParts =
-      weeklyHot100Data?.week?.split('/');
-
-    const currentYear = currentParts?.[2];
-
-    const fullCurrentYear = currentYear
-      ? String(
-          Number(currentYear) < 50
-            ? 2000 + Number(currentYear)
-            : 1900 + Number(currentYear),
-        )
-      : '';
-
-    const initialYear =
-      historyYears.includes(fullCurrentYear)
-        ? fullCurrentYear
-        : historyYears[0];
-
-    setHistoryYear(initialYear);
-    setHistoryWeek(getHistoricalWeek(initialYear));
-  }, [historyYears, historyYear, weeklyHot100Data]);
-
-  useEffect(() => {
-    if (!historyYear) {
-      return;
-    }
-
-    const newWeek = getHistoricalWeek(historyYear);
-
-    setHistoryWeek(newWeek);
-  }, [historyYear]);
-
-  const historyEntries = useMemo(() => {
-    if (!weeklyHot100Data || !historyWeek) {
-      return [];
-    }
-
-    return (
-      weeklyHot100Data.entriesByWeek[historyWeek] ?? []
-    );
-  }, [weeklyHot100Data, historyWeek]);
-
-  useEffect(() => {
-    if (historyEntries.length === 0) {
-      return;
-    }
-
-    const positionExists = historyEntries.some(
-      (entry) => String(entry.rank) === historyPosition,
-    );
-
-    if (!positionExists) {
-      setHistoryPosition(String(historyEntries[0].rank));
-    }
-  }, [historyEntries, historyPosition]);
-
-  const historyEntry =
-    historyEntries.find(
-      (entry) => String(entry.rank) === historyPosition,
-    ) ??
-    historyEntries[0] ??
-    null;
 
   /* =========================================================
      LOAD CHARTS
@@ -1612,11 +1377,10 @@ export default function HomePage() {
             <aside className="hidden h-full lg:block">
               <div className="h-full min-h-full w-full bg-black px-6 pb-10 pt-8">
                 <div className="homepage-sidebar-sticky sticky top-[4.5rem]">
-                  <p className="text-center font-brown-bold text-xs uppercase tracking-[0.18em] text-white">
-                    TOP ARTISTS
+<p className="text-center text-base uppercase tracking-[0.25em] text-white" style={{ fontFamily: "'Crystal Ultra Condensed Bold', sans-serif" }}>                    TOP ARTISTS
                   </p>
 
-                  <p className="mt-1 text-center font-brown-regular text-[0.6rem] uppercase tracking-[0.14em] text-white/45">
+                  <p className="mt-1 text-center text-[0.6rem] uppercase tracking-[0.14em] text-white/45">
                     THIS WEEK
                   </p>
 
@@ -1695,7 +1459,8 @@ export default function HomePage() {
 
                               <a
                                 href={`/artists/${encodeURIComponent(entry.artist)}`}
-                                className="mt-7 max-w-[170px] break-words font-brown-bold text-sm leading-tight text-[#0050FF] transition-opacity hover:opacity-60"
+                                className="mt-7 max-w-[170px] break-words text-sm font-bold leading-tight text-[#0050FF] transition-opacity hover:opacity-60"
+                                style={{ fontFamily: "var(--font-crystal-extrabold), sans-serif", fontWeight: 800 }}
                               >
                                 {entry.artist}
                               </a>
@@ -1704,7 +1469,7 @@ export default function HomePage() {
                         })}
                       </div>
                     ) : (
-                      <p className="text-center font-brown-regular text-[0.6rem] uppercase tracking-[0.15em] text-white/40">
+                      <p className="text-center text-[0.6rem] uppercase tracking-[0.15em] text-white/40">
                         NO ARTIST DATA
                       </p>
                     )}
@@ -1789,13 +1554,10 @@ export default function HomePage() {
                       }
 
                       return (
-                        <div
-                          key={`goat-rotation-${goatTransitionKey}`}
-                          className="space-y-9 sm:space-y-12"
-                        >
+                        <div className="space-y-9 sm:space-y-12">
                           {/* GOAT SECTION */}
 
-                          <div className="goat-blur-enter">
+                          <div key={`goat-rotation-${goatTransitionKey}`} className="goat-blur-enter">
                             <ChartSection
                               title={activeGoatChart.title}
                               href={activeGoatChart.href}
@@ -1805,61 +1567,7 @@ export default function HomePage() {
                             />
                           </div>
 
-                          {/* THIS WEEK IN HISTORY */}
-
-                          <section className="w-full bg-black px-4 py-7 sm:px-8 sm:py-9 lg:px-10 lg:py-11">
-                            <div className="mx-auto flex w-fit max-w-full items-center gap-3 sm:gap-4 lg:gap-5">
-                              <span
-                                className="shrink-0 text-[#0050FF]"
-                                style={{
-                                  fontFamily:
-                                    "'Crystal Ultra Condensed Bold', sans-serif",
-                                  fontSize:
-                                    'clamp(1.65rem, 3vw, 3rem)',
-                                  fontWeight: 700,
-                                  letterSpacing: '0.08em',
-                                  lineHeight: 0.9,
-                                }}
-                              >
-                                THIS WEEK IN
-                              </span>
-
-                              <div className="w-[clamp(5.5rem,7vw,6.5rem)] shrink-0">
-                                <HistoryDropdown
-                                  value={historyYear}
-                                  options={historyYears}
-                                  onChange={setHistoryYear}
-                                  ariaLabel="Select year"
-                                />
-                              </div>
-
-                              <div className="w-[clamp(4rem,5vw,5rem)] shrink-0">
-                                <HistoryDropdown
-                                  value={historyPosition}
-                                  options={historyEntries.map(
-                                    (entry) =>
-                                      String(entry.rank),
-                                  )}
-                                  onChange={
-                                    setHistoryPosition
-                                  }
-                                  ariaLabel="Select chart position"
-                                />
-                              </div>
-
-                              {historyEntry && (
-                                <div className="w-[clamp(12rem,28vw,22rem)] min-w-0">
-                                  <p className="truncate font-brown-bold text-base leading-none text-[#0050FF] sm:text-lg lg:text-xl">
-                                    {historyEntry.title}
-                                  </p>
-
-                                  <p className="mt-1 truncate font-brown-regular text-xs leading-none text-[#0050FF] sm:text-sm lg:text-base">
-                                    {historyEntry.artist}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </section>
+                          <ChartBirthday weeklyData={weeklyHot100Data} />
                         </div>
                       );
                     }

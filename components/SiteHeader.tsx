@@ -216,7 +216,7 @@ export default function SiteHeader() {
           }
           aria-expanded={mobileMenuOpen}
           onClick={() => setMobileMenuOpen((open) => !open)}
-          className="mr-3 flex h-8 w-8 shrink-0 flex-col items-center justify-center gap-[4px] text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF] lg:hidden"
+          className="mr-3 flex h-8 w-8 shrink-0 flex-col items-center justify-center gap-[4px] text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF] xl:hidden"
         >
           <span
             className={`block h-[1.5px] w-5 bg-current transition-transform duration-150 ${
@@ -250,12 +250,19 @@ export default function SiteHeader() {
 
         {/* DESKTOP NAVIGATION */}
 
-        <div className="ml-auto hidden items-center gap-5 lg:flex">
+        <div className="ml-auto hidden items-center gap-5 xl:flex">
           <a
             href="/weekly"
             className="font-brown-regular text-xs uppercase tracking-[0.08em] text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
           >
             HOT 100
+          </a>
+
+          <a
+            href="/features"
+            className="font-brown-regular text-xs uppercase tracking-[0.08em] text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
+          >
+            FEATURES
           </a>
 
           <a
@@ -269,7 +276,7 @@ export default function SiteHeader() {
             href="/artists"
             className="font-brown-regular text-xs uppercase tracking-[0.08em] text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
           >
-            ARTIST CHART
+            ARTIST 50
           </a>
 
           <a
@@ -509,7 +516,7 @@ export default function SiteHeader() {
 
         {/* MOBILE SEARCH BUTTON */}
 
-        <div className="relative ml-auto lg:hidden">
+        <div className="relative ml-auto xl:hidden">
           <button
             type="button"
             aria-label="Search artists"
@@ -560,7 +567,7 @@ export default function SiteHeader() {
 
         {/* MOBILE DARK MODE TOGGLE */}
 
-        <div className="ml-2 lg:hidden">
+        <div className="ml-2 xl:hidden">
           <ThemeToggle />
         </div>
       </div>
@@ -568,7 +575,7 @@ export default function SiteHeader() {
       {/* MOBILE NAVIGATION MENU */}
 
       {mobileMenuOpen && (
-        <div className="border-t border-white/10 bg-black lg:hidden">
+        <div className="border-t border-white/10 bg-black xl:hidden">
           <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
             <div className="flex flex-col">
               <a
@@ -577,6 +584,14 @@ export default function SiteHeader() {
                 className="border-b border-white/10 py-3 font-brown-regular text-xs uppercase tracking-[0.1em] text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
               >
                 HOT 100
+              </a>
+
+              <a
+                href="/features"
+                onClick={closeMobileMenu}
+                className="border-b border-white/10 py-3 font-brown-regular text-xs uppercase tracking-[0.1em] text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
+              >
+                FEATURES
               </a>
 
               <a
@@ -592,7 +607,7 @@ export default function SiteHeader() {
                 onClick={closeMobileMenu}
                 className="border-b border-white/10 py-3 font-brown-regular text-xs uppercase tracking-[0.1em] text-white transition-colors duration-150 hover:text-[#0050FF] active:text-[#0050FF]"
               >
-                ARTIST CHART
+                ARTIST 50
               </a>
 
               <a

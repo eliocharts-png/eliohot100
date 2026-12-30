@@ -4,3 +4,27 @@ out/
 .env*
 .DS_Store
 .vercel
+
+# Elio local exports
+/Elio-Chart-Beat.txt
+/Elio-Chart-Beat.zip
+/Elio-Features.zip
+/Elio-GOAT-Artwork.txt
+/Elio-GOAT-Update.txt
+/elio-charts.zip
+/elio-design.zip
+/Homepage-Features.py
+/Features-Crystal.py
+/Features-Preview.html
+/Chart-Beat-Preview.html
+/Homepage-Features.html
+/Features-Crystal.html
+/Elio-Cleanup.py
+
+
+
+# TypeScript build cache
+*.tsbuildinfo
+
+# Temporary update packages
+/elio-*.zip
